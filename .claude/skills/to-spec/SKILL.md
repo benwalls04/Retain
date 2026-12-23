@@ -7,7 +7,7 @@ Synthesize the ticket, the conversation and the codebase into a spec. The interv
 
 1. Read the code the ticket touches, and follow `.claude/docs/ARCHITECTURE.md`.
 2. Write the spec to `.claude/specs/<ticket-id>.md` using the template.
-3. Post the full spec in the chat, since the user may be reading on a phone, and ask for approval. Revise and repost until they approve. Leave the file uncommitted until then.
+3. Post the full spec in the chat, since the user may be reading on a phone, and ask for approval. Revise and repost until they approve. Keep it off `main` until then.
 
 <spec-template>
 
