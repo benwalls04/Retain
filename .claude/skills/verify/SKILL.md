@@ -19,7 +19,7 @@ Edits may change how a check is run, never lower what counts as a pass. When a c
 
 Not written yet: there is no app. The ticket that creates the app skeleton does the following, then replaces this paragraph:
 
-- Write the commands that install, configure, start and stop the app here, including the local Supabase and its sample data. Every run rebuilds the database from the committed migrations, so that migrations from other tickets are included.
+- Write the commands that install, configure, start and stop the app here, including the local D1 database and its sample data. Every run rebuilds the database from the committed migrations, so that migrations from other tickets are included.
 - Fill in Drive and Gotchas.
 - Give the user the setup script, environment variable names and network access to enter in the cloud environment settings at claude.ai/code.
 

@@ -50,6 +50,7 @@ There are three screens, Review, Library and Settings, plus a form for adding ca
 
 - A filter icon outside the card narrows review by tag or priority.
 - A filtered review goes through every matching card once, weakest first, and shows how many are left. This is how I study for an interview or exam.
+- It includes cards already rated that day. The rule against same-day repeats applies only to unfiltered review.
 - Ratings count the same as in unfiltered review.
 
 ### Adding cards
@@ -67,7 +68,8 @@ There are three screens, Review, Library and Settings, plus a form for adding ca
 ### Daily goal and streak
 
 - The daily goal is light gamification and does not affect which cards are picked.
-- I set the goal, such as 20 cards a day. Every review counts, including filtered and repeat reviews.
+- A day runs from 4 AM to 4 AM in my local time. The goal, the streak and the rule against same-day repeats all use it.
+- I set the goal, which starts at 20 cards a day. Every review counts, including filtered and repeat reviews.
 - The streak is the number of days in a row that I reached the goal.
 - Reaching the goal shows a small celebration. I can keep reviewing afterward.
 - Missed days do not carry over.
