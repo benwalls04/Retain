@@ -6,6 +6,8 @@ import {
   type Card,
   type CardState,
 } from "../shared/cards.ts";
+import { MAX_STRENGTH } from "../shared/review-numbers.ts";
+import { parseReview } from "../shared/review.ts";
 
 interface CardRow {
   id: string;
@@ -88,4 +90,30 @@ cards.delete("/:id", async (c) => {
     .bind(c.req.param("id"))
     .run();
   return meta.changes > 0 ? c.body(null, 204) : c.json({ error: "No such card" }, 404);
+});
+
+cards.post("/:id/reviews", async (c) => {
+  const id = c.req.param("id");
+  const { rating, reviewedAt, day } = parseReview(await readJson(c.req));
+  // A batch saves all of it or none. Both writes skip a review the card already has, so sending
+  // one twice counts once. The day goes first, because the card's update hides that check.
+  // A late review, older than one from another device, counts for its day but leaves the card.
+  const [, , found] = await c.env.DB.batch<CardRow>([
+    c.env.DB.prepare(
+      `INSERT INTO days (date, review_count, goal)
+       SELECT ?1, 1, (SELECT daily_goal FROM settings) FROM cards
+       WHERE id = ?2 AND state = 'active' AND last_reviewed_at IS NOT ?3
+       ON CONFLICT (date) DO UPDATE SET review_count = review_count + 1`,
+    ).bind(day, id, reviewedAt),
+    // The same rule as nextStrength.
+    c.env.DB.prepare(
+      `UPDATE cards
+       SET strength = CASE ?1 WHEN 'got-it' THEN min(strength + 1, ?2) ELSE 0 END,
+         last_reviewed_at = ?3
+       WHERE id = ?4 AND state = 'active' AND (last_reviewed_at IS NULL OR last_reviewed_at < ?3)`,
+    ).bind(rating, MAX_STRENGTH, reviewedAt, id),
+    c.env.DB.prepare("SELECT * FROM cards WHERE id = ? AND state = 'active'").bind(id),
+  ]);
+  const row = found?.results[0];
+  return row ? c.json(toCard(row)) : c.json({ error: "No such active card" }, 404);
 });

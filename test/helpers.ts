@@ -1,4 +1,6 @@
 import { env } from "cloudflare:workers";
+import { beforeEach, expect, vi } from "vitest";
+import { ApiError } from "../src/api/client.ts";
 import { app } from "../worker/index.ts";
 
 export const signIn = (body: unknown = { password: "test-password" }, bindings: Partial<Env> = {}) =>
@@ -7,3 +9,23 @@ export const signIn = (body: unknown = { password: "test-password" }, bindings: 
     { method: "POST", body: JSON.stringify(body) },
     { ...env, ...bindings },
   );
+
+/** Before each test, removes every card and sends the app's own fetch calls to the Worker, signed in. */
+export const callApiSignedIn = () =>
+  beforeEach(async () => {
+    await env.DB.exec("DELETE FROM cards");
+    const cookie = (await signIn()).headers.get("set-cookie")!.split(";")[0]!;
+    vi.stubGlobal("fetch", (path: string, init: RequestInit) =>
+      app.request(path, { ...init, headers: { ...(init.headers as object), cookie } }, env),
+    );
+  });
+
+/** The status of a request that the API refuses. */
+export const refusal = async (request: Promise<unknown>) => {
+  const error = await request.then(
+    () => undefined,
+    (thrown: unknown) => thrown,
+  );
+  expect(error).toBeInstanceOf(ApiError);
+  return (error as ApiError).status;
+};

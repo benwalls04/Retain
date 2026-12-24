@@ -1,5 +1,4 @@
-import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   archiveCard,
   createCard,
@@ -8,27 +7,9 @@ import {
   loadCards,
   unarchiveCard,
 } from "../src/api/cards.ts";
-import { ApiError } from "../src/api/client.ts";
-import { app } from "../worker/index.ts";
-import { signIn } from "./helpers.ts";
+import { refusal, callApiSignedIn } from "./helpers.ts";
 
-/** Sends the app's own fetch calls to the Worker, signed in. */
-beforeEach(async () => {
-  await env.DB.exec("DELETE FROM cards");
-  const cookie = (await signIn()).headers.get("set-cookie")!.split(";")[0]!;
-  vi.stubGlobal("fetch", (path: string, init: RequestInit) =>
-    app.request(path, { ...init, headers: { ...(init.headers as object), cookie } }, env),
-  );
-});
-
-const refusal = async (request: Promise<unknown>) => {
-  const error = await request.then(
-    () => undefined,
-    (thrown: unknown) => thrown,
-  );
-  expect(error).toBeInstanceOf(ApiError);
-  return (error as ApiError).status;
-};
+callApiSignedIn();
 
 describe("cards", () => {
   it("creates an active, never reviewed card with defaults", async () => {

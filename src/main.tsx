@@ -4,14 +4,17 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { createQueryClient } from "./api/queries.ts";
 import { App } from "./App.tsx";
+import { ReviewProvider } from "./review/ReviewProvider.tsx";
 import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={createQueryClient()}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <ReviewProvider>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </ReviewProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

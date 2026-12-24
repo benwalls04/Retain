@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { InvalidCard } from "../shared/cards.ts";
+import { InvalidReview } from "../shared/review.ts";
 import { cards } from "./cards.ts";
 import { isPassword, requireSession, startSession } from "./session.ts";
 
@@ -30,7 +31,9 @@ app.route("/api/cards", cards);
 app.notFound((c) => c.json({ error: "Not found" }, 404));
 
 app.onError((error, c) => {
-  if (error instanceof InvalidCard) return c.json({ error: error.message }, 400);
+  if (error instanceof InvalidCard || error instanceof InvalidReview) {
+    return c.json({ error: error.message }, 400);
+  }
   console.error(error);
   return c.json({ error: "Something went wrong" }, 500);
 });

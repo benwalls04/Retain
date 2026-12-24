@@ -1,13 +1,23 @@
 import {
   MutationCache,
+  MutationObserver,
   QueryCache,
   QueryClient,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { CardChanges, CardState } from "../../shared/cards.ts";
-import { archiveCard, createCard, deleteCard, editCard, loadCards, unarchiveCard } from "./cards.ts";
+import type { Card, CardChanges, CardState } from "../../shared/cards.ts";
+import type { Review } from "../../shared/review.ts";
+import {
+  archiveCard,
+  createCard,
+  deleteCard,
+  editCard,
+  loadCards,
+  reviewCard,
+  unarchiveCard,
+} from "./cards.ts";
 import { ApiError, isSignedOut } from "./client.ts";
 import { checkSession } from "./session.ts";
 
@@ -61,3 +71,25 @@ export const useArchiveCard = () => useCardMutation(archiveCard);
 export const useUnarchiveCard = () => useCardMutation(unarchiveCard);
 
 export const useDeleteCard = () => useCardMutation(deleteCard);
+
+/** Saves ratings for a review session, which outlives any one screen and so can't use a hook. */
+export function reviewSender(queryClient: QueryClient) {
+  const observer = new MutationObserver(queryClient, {
+    mutationFn: ({ id, review }: { id: string; review: Review }) => reviewCard(id, review),
+    retry: (failures, error) =>
+      !(error instanceof ApiError && error.status < 500) && failures < 2,
+  });
+  return async (id: string, review: Review): Promise<void> => {
+    try {
+      const saved = await observer.mutate({ id, review });
+      // Loading every card again after each rating would be wasteful.
+      queryClient.setQueriesData<Card[]>({ queryKey: cardsKey }, (cards) =>
+        cards?.map((card) => (card.id === id ? saved : card)),
+      );
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) throw error;
+      // The card was archived or deleted elsewhere, so its rating is dropped.
+      void queryClient.invalidateQueries({ queryKey: cardsKey });
+    }
+  };
+}

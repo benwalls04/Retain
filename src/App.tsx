@@ -7,6 +7,7 @@ import { Settings } from "./screens/Settings.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
 import { Column } from "./ui/Column.tsx";
 import { Layout } from "./ui/Layout.tsx";
+import { Message } from "./ui/Message.tsx";
 
 export function App() {
   const session = useSession();
@@ -17,16 +18,15 @@ export function App() {
     if (session.failureCount === 0 && session.errorUpdateCount === 0) return null;
     return (
       <Column>
-        <main className="flex flex-1 flex-col items-center justify-center gap-[22px] px-6 pb-[70px] text-2xl font-medium">
-          Can’t reach Retain
-          <button
-            type="button"
-            className="btn px-[38px] text-base disabled:opacity-60"
-            disabled={session.isFetching}
-            onClick={() => session.refetch()}
-          >
-            Try again
-          </button>
+        <main className="flex flex-1 flex-col px-6">
+          <Message
+            text="Can’t reach Retain"
+            action={{
+              label: "Try again",
+              onClick: () => void session.refetch(),
+              disabled: session.isFetching,
+            }}
+          />
         </main>
       </Column>
     );

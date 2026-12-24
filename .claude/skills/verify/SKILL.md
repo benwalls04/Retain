@@ -25,7 +25,7 @@ Run these from the repo root with Node 22.22 or later. Nothing needs a Cloudflar
 
 To check the production build instead, run `npm run preview`, which serves it at `http://localhost:4173` with the same database.
 
-Automated checks: `npm test` runs every test, `npm test -- test/cards.test.ts` runs one file, and `npm run check` type-checks and lints.
+Automated checks: `npm test` runs every test, `npm test -- test/cards.test.ts` runs one file, and `npm run check` type-checks and lints. Tests in `test/app/` cover app logic and run in Node, set to New York time so clock changes can be tested. The rest run in the Workers runtime, which only knows UTC.
 
 To stop, run `npx playwright-cli close` and end the `npm run dev` process you started.
 
