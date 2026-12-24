@@ -14,7 +14,10 @@ export function Message({ text, action }: MessageProps) {
           type="button"
           className="btn px-[38px] text-base disabled:opacity-60"
           disabled={action.disabled}
-          onClick={action.onClick}
+          // The rest of a double click could press the button of the message that comes next.
+          onClick={(event) => {
+            if (event.detail <= 1) action.onClick();
+          }}
         >
           {action.label}
         </button>

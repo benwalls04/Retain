@@ -2,7 +2,7 @@ import type { Card, CardState, Priority } from "../../shared/cards.ts";
 import { isFiltering, noFilter, tagChoices, type CardFilter } from "../filters.ts";
 import { Sheet } from "./Sheet.tsx";
 
-const priorities: Choice<Priority>[] = [
+export const priorities: Choice<Priority>[] = [
   { value: "low", name: "Low" },
   { value: "medium", name: "Medium" },
   { value: "high", name: "High" },
@@ -18,7 +18,9 @@ interface FilterSheetProps {
   cards: Card[];
   filter: CardFilter;
   onChange: (filter: CardFilter) => void;
+  /** Called for any way of closing, except Show when `onShow` is given. */
   onClose: () => void;
+  onShow?: () => void;
   /** How many cards the filter leaves. */
   count: number;
   /** Whether to offer Active and Archived. */
@@ -26,7 +28,7 @@ interface FilterSheetProps {
 }
 
 export function FilterSheet(props: FilterSheetProps) {
-  const { cards, filter, onChange, onClose, count, withStates = false } = props;
+  const { cards, filter, onChange, onClose, onShow = onClose, count, withStates = false } = props;
   const tags = tagChoices(cards, filter.tags).map(({ tag, name }) => ({ value: tag, name }));
 
   return (
@@ -65,7 +67,7 @@ export function FilterSheet(props: FilterSheetProps) {
           />
         )}
       </div>
-      <button type="button" className="btn" onClick={onClose}>
+      <button type="button" className="btn" onClick={onShow}>
         Show {count} {count === 1 ? "card" : "cards"}
       </button>
     </Sheet>

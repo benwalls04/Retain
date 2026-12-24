@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isSameFilter,
   isWithinTag,
   matchesFilter,
   matchesSearch,
@@ -84,5 +85,19 @@ describe("tagChoices", () => {
 
   it("keeps a chosen tag that no card uses", () => {
     expect(tagChoices([], ["art/film"])).toEqual([{ tag: "art/film", name: "film" }]);
+  });
+});
+
+describe("isSameFilter", () => {
+  const filter: CardFilter = { ...noFilter, tags: ["cs", "work"], priorities: ["high"] };
+
+  it.each<[string, Partial<CardFilter>, boolean]>([
+    ["the same choices in another order", { tags: ["work", "cs"] }, true],
+    ["one choice fewer", { tags: ["cs"] }, false],
+    ["another tag", { tags: ["cs", "cooking"] }, false],
+    ["another priority", { priorities: ["low"] }, false],
+    ["a state", { states: ["active"] }, false],
+  ])("%s", (_, changes, same) => {
+    expect(isSameFilter(filter, { ...filter, ...changes })).toBe(same);
   });
 });

@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
 import { useCards } from "../api/queries.ts";
+import { isFiltering, isSameFilter, matchesFilter, noFilter, type CardFilter } from "../filters.ts";
 import { FlipCard } from "../review/FlipCard.tsx";
-import { GoalBar } from "../review/GoalBar.tsx";
 import { GoalCard } from "../review/GoalCard.tsx";
+import { ReviewBar } from "../review/ReviewBar.tsx";
 import { useReviewSession } from "../review/ReviewProvider.tsx";
 import { useProgress } from "../review/useProgress.ts";
 import { CardsProblem } from "../ui/CardsProblem.tsx";
+import { FilterSheet } from "../ui/FilterSheet.tsx";
 import { Message } from "../ui/Message.tsx";
 import type { EditDraft } from "./EditCardScreen.tsx";
 
@@ -33,10 +35,10 @@ function ReviewStream({ edit }: { edit: ReviewEdit }) {
   const { flippedTurn, setFlippedTurn, setDraft } = edit;
   const navigate = useNavigate();
   const session = useReviewSession();
-  const { currentId, turn, saveFailed, celebration } = useSyncExternalStore(
-    session.subscribe,
-    session.getState,
-  );
+  const state = useSyncExternalStore(session.subscribe, session.getState);
+  const { currentId, turn, filter, saveFailed, celebration } = state;
+  /** The sheet's choices while it is open. They apply when it closes. */
+  const [choices, setChoices] = useState<CardFilter | null>(null);
   const { progress } = useProgress();
   const query = useCards("active");
   const { data: cards, dataUpdatedAt } = query;
@@ -63,9 +65,25 @@ function ReviewStream({ edit }: { edit: ReviewEdit }) {
   if (!cards) return <CardsProblem query={query} />;
 
   const card = cards.find(({ id }) => id === currentId);
+
+  const closeSheet = (chosen: CardFilter, restart: boolean) => {
+    setChoices(null);
+    if (restart || !isSameFilter(chosen, filter)) session.applyFilter(chosen);
+  };
+
   return (
     <>
-      {progress && cards.length > 0 && <GoalBar progress={progress} />}
+      {cards.length > 0 && (
+        <ReviewBar
+          cards={cards}
+          progress={progress}
+          filter={filter}
+          left={state.left}
+          run={state.run}
+          onOpenFilter={() => setChoices(filter)}
+          onChangeFilter={(next) => session.applyFilter(next)}
+        />
+      )}
       {saveFailed && (
         <div role="alert" className="mb-2 flex flex-none items-center justify-between text-xs">
           Some ratings aren’t saved
@@ -94,12 +112,32 @@ function ReviewStream({ edit }: { edit: ReviewEdit }) {
       ) : cards.length === 0 ? (
         <Message text="No cards yet" />
       ) : (
-        currentId === null && (
+        currentId === null &&
+        (isFiltering(filter) ? (
+          // The keys keep a held Enter from pressing the other message's button.
           <Message
+            key="filtered"
+            text={state.finished ? "All cards reviewed" : "No cards match"}
+            action={{ label: "Clear filter", onClick: () => session.applyFilter(noFilter) }}
+          />
+        ) : (
+          <Message
+            key="endless"
             text="No cards left today"
             action={{ label: "Go again", onClick: () => session.goAgain() }}
           />
-        )
+        ))
+      )}
+      {choices && (
+        <FilterSheet
+          cards={cards}
+          filter={choices}
+          onChange={setChoices}
+          onClose={() => closeSheet(choices, false)}
+          // Once every card is rated, Show goes through them again.
+          onShow={() => closeSheet(choices, currentId === null)}
+          count={cards.filter((card) => matchesFilter(card, choices)).length}
+        />
       )}
     </>
   );

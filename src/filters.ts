@@ -13,6 +13,15 @@ export const noFilter: CardFilter = { tags: [], priorities: [], states: [] };
 export const isFiltering = ({ tags, priorities, states }: CardFilter): boolean =>
   tags.length + priorities.length + states.length > 0;
 
+const sameChoices = (a: string[], b: string[]): boolean =>
+  a.length === b.length && a.every((choice) => b.includes(choice));
+
+/** Whether two filters have the same choices, in any order. */
+export const isSameFilter = (a: CardFilter, b: CardFilter): boolean =>
+  sameChoices(a.tags, b.tags) &&
+  sameChoices(a.priorities, b.priorities) &&
+  sameChoices(a.states, b.states);
+
 /** Whether a card's tag is the chosen one or nested under it. */
 export const isWithinTag = (tag: string, chosen: string): boolean =>
   tag === chosen || tag.startsWith(`${chosen}/`);

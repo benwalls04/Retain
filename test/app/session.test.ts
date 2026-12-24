@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { noFilter } from "../../src/filters.ts";
 import { ReviewSession, type SendReview } from "../../src/review/session.ts";
 import { DAY, makeCard, NOON } from "./helpers.ts";
 
@@ -231,5 +232,106 @@ describe("the daily goal", () => {
     now = new Date(2026, 11, 24, 4).getTime();
     session.rate("got-it");
     expect([celebration(), count()]).toEqual([null, 2]);
+  });
+});
+
+describe("a filtered review", () => {
+  const cs = { ...noFilter, tags: ["cs"] };
+  const tagged = (id: string, strength = 0) =>
+    makeCard(id, { tags: ["cs"], strength, lastReviewedAt: NOON - 3 * DAY });
+  const left = () => session.getState().left;
+
+  it("shows every match once, weakest first, counts down and ends", () => {
+    session.setCards([tagged("strong", 3), older("other"), tagged("weak"), tagged("middle", 1)]);
+    session.applyFilter(cs);
+    const seen: unknown[] = [];
+    while (current() !== null) {
+      seen.push([current(), left()]);
+      session.rate("forgot");
+    }
+    expect(seen).toEqual([["weak", 3], ["middle", 2], ["strong", 1]]);
+    expect(session.getState()).toMatchObject({ left: 0, finished: true });
+  });
+
+  it("includes cards rated today, and all of them again when started again", () => {
+    session.setCards([tagged("a"), tagged("b")]);
+    rateAll();
+    session.applyFilter(cs);
+    expect(rateAll()).toEqual(["a", "b"]);
+    session.applyFilter(cs);
+    expect([rateAll(), send.mock.calls.length]).toEqual([["a", "b"], 1]);
+  });
+
+  it("follows changed cards without repeating a rated one", () => {
+    session.setCards([tagged("a"), tagged("b", 1), tagged("c", 2)]);
+    session.applyFilter(cs);
+    session.rate("forgot");
+    // b no longer matches but is on screen, c is gone, and d is new.
+    session.setCards([{ ...tagged("a"), front: "edited" }, older("b"), tagged("d")]);
+    expect([current(), left()]).toEqual(["b", 2]);
+    expect(rateAll()).toEqual(["b", "d"]);
+    session.setCards([tagged("a"), tagged("d"), tagged("e")]);
+    expect([current(), left()]).toEqual(["e", 1]);
+  });
+
+  it("skips to the next card when the one on screen is gone", () => {
+    session.setCards([tagged("a"), tagged("b", 1)]);
+    session.applyFilter(cs);
+    session.setCards([tagged("b", 1)]);
+    expect([current(), left()]).toEqual(["b", 1]);
+  });
+
+  it("can match nothing", () => {
+    session.setCards([older("a")]);
+    session.applyFilter(cs);
+    expect(session.getState()).toMatchObject({ currentId: null, left: 0, finished: false });
+  });
+
+  it("goes on past 4 AM", () => {
+    session.setCards([tagged("a"), tagged("b", 1)]);
+    session.applyFilter(cs);
+    session.rate("got-it");
+    now += DAY;
+    session.setCards([tagged("a"), tagged("b", 1)]);
+    expect(rateAll()).toEqual(["b"]);
+  });
+
+  it("returns to the endless review's card for a new turn, and keeps alternating", () => {
+    session.setCards([older("o1"), tagged("o2"), makeCard("n1"), makeCard("n2")]);
+    expect(current()).toBe("n1");
+    const { turn } = session.getState();
+    session.applyFilter(cs);
+    session.applyFilter({ ...noFilter, priorities: ["low"] });
+    session.applyFilter(noFilter);
+    expect(current()).toBe("n1");
+    expect(session.getState().turn).toBeGreaterThan(turn);
+    expect(rateAll()).toEqual(["n1", "o1", "n2", "o2"]);
+  });
+
+  it("returns to the next card when that one was rated, leaving out the others rated", () => {
+    session.setCards([tagged("a"), tagged("b"), older("c")]);
+    session.applyFilter(cs);
+    rateAll();
+    session.applyFilter(noFilter);
+    expect(rateAll()).toEqual(["c"]);
+  });
+
+  it("keeps Go again, without showing the last card twice in a row", () => {
+    session.setCards([tagged("a"), older("b")]);
+    rateAll();
+    session.goAgain();
+    expect(current()).toBe("a");
+    session.applyFilter(cs);
+    session.rate("got-it");
+    session.applyFilter(noFilter);
+    expect(current()).toBe("b");
+  });
+
+  it("counts toward the goal and celebrates it", () => {
+    session.setProgress({ day: "2026-12-23", goal: 2, reviewCount: 0, earlierStreak: 0 });
+    session.setCards([tagged("a"), tagged("b")]);
+    session.applyFilter(cs);
+    rateAll();
+    expect(session.getState()).toMatchObject({ celebration: 1, progress: { reviewCount: 2 } });
   });
 });

@@ -1,13 +1,22 @@
 import type { Card } from "../../shared/cards.ts";
 import { streakOf, type Progress } from "../../shared/goal.ts";
 import { dayOf, nextStrength, type Rating, type Review } from "../../shared/review.ts";
-import { pickCard } from "./pick.ts";
+import { isFiltering, noFilter, type CardFilter } from "../filters.ts";
+import { leftInRun, pickCard } from "./pick.ts";
 
 export interface ReviewState {
   /** The card on screen, or null when none are left. */
   currentId: string | null;
   /** Goes up with every pick, so the same card shown again counts as a new turn. */
   turn: number;
+  /** What the filtered review is narrowed to. Without any choices, the review is endless. */
+  filter: CardFilter;
+  /** Goes up whenever a filtered review starts or ends. */
+  run: number;
+  /** How many cards the filtered review has left, with the one on screen. */
+  left: number;
+  /** Whether the filtered review ended after at least one rating. */
+  finished: boolean;
   /** Whether ratings are waiting after a failed save. */
   saveFailed: boolean;
   /** The latest known day's progress, with waiting ratings counted. Null until it is loaded. */
@@ -26,11 +35,15 @@ export interface DayProgress extends Progress {
  */
 export type SendReview = (cardId: string, review: Review) => Promise<number | undefined>;
 
-/** One run of the unfiltered review. It outlives the screen, so leaving and returning keeps its place. */
+/** The endless review, and any filtered review that interrupts it. It outlives the screen, so leaving and returning keeps its place. */
 export class ReviewSession {
   #state: ReviewState = {
     currentId: null,
     turn: 0,
+    filter: noFilter,
+    run: 0,
+    left: 0,
+    finished: false,
     saveFailed: false,
     progress: null,
     celebration: null,
@@ -43,6 +56,10 @@ export class ReviewSession {
   #lastId: string | null = null;
   /** The day on which the user chose Go again. */
   #repeatsDay: string | null = null;
+  /** The cards rated in this filtered review, which don't come back in it. */
+  #runRated = new Set<string>();
+  /** The endless review's card to return to after filtering, unless it is rated meanwhile. */
+  #endlessId: string | null = null;
   readonly #queue: { cardId: string; review: Review }[] = [];
   #sending = false;
   /** Progress as saved on the server, without the waiting ratings. */
@@ -74,6 +91,26 @@ export class ReviewSession {
         : card;
     });
     if (!this.#current()) this.#pick();
+    else this.#update({ left: this.#countLeft() });
+  }
+
+  /**
+   * Starts a filtered review of every matching card, even when the filter is the same as before.
+   * Without any choices, returns to the endless review.
+   */
+  applyFilter(filter: CardFilter): void {
+    const wasFiltering = isFiltering(this.#state.filter);
+    if (!wasFiltering && !isFiltering(filter)) return;
+    if (!wasFiltering) this.#endlessId = this.#state.currentId;
+    this.#runRated = new Set();
+    this.#update({ filter, run: this.#state.run + 1, currentId: null });
+    const endless = isFiltering(filter) ? undefined : this.#activeCard(this.#endlessId);
+    if (endless) {
+      this.#lastId = endless.id;
+      this.#show(endless);
+    } else {
+      this.#pick();
+    }
   }
 
   /** Takes freshly loaded progress. */
@@ -98,6 +135,11 @@ export class ReviewSession {
     this.#cards = this.#cards.map((each) => (each === card ? { ...card, ...rated } : each));
     this.#queue.push({ cardId: card.id, review: { rating, reviewedAt, day: dayOf(reviewedAt) } });
     this.#countRating(dayOf(reviewedAt));
+    if (isFiltering(this.#state.filter)) {
+      this.#runRated.add(card.id);
+      this.#lastId = card.id;
+      if (card.id === this.#endlessId) this.#endlessId = null;
+    }
     this.#pick();
     void this.sendWaiting();
   }
@@ -170,12 +212,35 @@ export class ReviewSession {
   }
 
   #current(): Card | undefined {
-    return this.#cards.find(
-      (card) => card.id === this.#state.currentId && card.state === "active",
-    );
+    return this.#activeCard(this.#state.currentId);
+  }
+
+  #activeCard(id: string | null): Card | undefined {
+    return this.#cards.find((card) => card.id === id && card.state === "active");
+  }
+
+  #leftInRun(): Card[] {
+    const { filter } = this.#state;
+    return isFiltering(filter) ? leftInRun(this.#cards, filter, this.#runRated) : [];
+  }
+
+  /** The card on screen counts even when an edit stopped it from matching. */
+  #countLeft(): number {
+    if (!isFiltering(this.#state.filter)) return 0;
+    const { currentId } = this.#state;
+    const others = this.#leftInRun().filter(({ id }) => id !== currentId);
+    return others.length + (this.#current() ? 1 : 0);
+  }
+
+  /** Puts a card on screen for a new turn, or nothing when none are left. */
+  #show(card: Card | undefined): void {
+    const { turn } = this.#state;
+    this.#update({ currentId: card?.id ?? null, turn: card ? turn + 1 : turn });
+    this.#update({ left: this.#countLeft(), finished: !card && this.#runRated.size > 0 });
   }
 
   #pick(): void {
+    if (isFiltering(this.#state.filter)) return this.#show(this.#leftInRun()[0]);
     const now = this.now();
     const card = pickCard(this.#cards, {
       now,
@@ -187,10 +252,8 @@ export class ReviewSession {
     if (card) {
       this.#newNext = card.lastReviewedAt !== null;
       this.#lastId = card.id;
-      this.#update({ currentId: card.id, turn: this.#state.turn + 1 });
-    } else {
-      this.#update({ currentId: null });
     }
+    this.#show(card);
   }
 
   #update(changes: Partial<ReviewState>): void {

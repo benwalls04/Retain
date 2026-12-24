@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Card } from "../../shared/cards.ts";
-import { oddsOf, pickCard, type PickOptions } from "../../src/review/pick.ts";
+import { noFilter } from "../../src/filters.ts";
+import { leftInRun, oddsOf, pickCard, type PickOptions } from "../../src/review/pick.ts";
 import { DAY, makeCard, NOON } from "./helpers.ts";
 
 const older = (id: string, daysAgo: number, changes: Partial<Card> = {}) =>
@@ -99,5 +100,48 @@ describe("repeats", () => {
   it("never show a card twice in a row unless it is the only one", () => {
     expect(pick(cards, { repeats: true, lastId: "a" })).toBe("b");
     expect(pick(cards.slice(0, 1), { repeats: true, lastId: "a" })).toBe("a");
+  });
+});
+
+describe("a filtered review", () => {
+  const ids = (...args: Parameters<typeof leftInRun>) => leftInRun(...args).map(({ id }) => id);
+  const none = new Set<string>();
+
+  it("includes active cards that match, even when rated today, except those it is done with", () => {
+    const cards = [
+      older("nested", 3, { tags: ["cs/databases"] }),
+      older("today", 0, { tags: ["cs"] }),
+      makeCard("new", { tags: ["cooking", "cs"] }),
+      older("done", 3, { tags: ["cs"] }),
+      older("archived", 3, { tags: ["cs"], state: "archived" }),
+      older("other", 3, { tags: ["css"] }),
+      older("low", 3, { tags: ["cs"], priority: "low" }),
+    ];
+    const filter = { ...noFilter, tags: ["cs"] };
+    expect(ids(cards, filter, new Set(["done"])).sort()).toEqual(["low", "nested", "new", "today"]);
+    expect(ids(cards, { ...filter, priorities: ["low"] }, none)).toEqual(["low"]);
+  });
+
+  it("goes by strength, then priority, then time since review, then age", () => {
+    const cards = [
+      older("strong", 90, { strength: 2, priority: "high" }),
+      older("low", 90, { priority: "low" }),
+      older("recent", 1),
+      older("long ago", 9),
+      makeCard("newer", { createdAt: 3 }),
+      makeCard("new", { createdAt: 2 }),
+      older("high", 0, { priority: "high" }),
+      older("weak", 0, { strength: 1, priority: "low" }),
+    ];
+    expect(ids(cards, noFilter, none)).toEqual([
+      "high",
+      "new",
+      "newer",
+      "long ago",
+      "recent",
+      "low",
+      "weak",
+      "strong",
+    ]);
   });
 });

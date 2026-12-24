@@ -3,7 +3,7 @@ import type { Progress } from "../../shared/goal.ts";
 /** Progress toward today's goal. The count keeps rising after the bar is full. */
 export function GoalBar({ progress: { goal, reviewCount } }: { progress: Progress }) {
   return (
-    <div className="-mt-1.5 mb-3 flex h-[38px] flex-none items-center gap-3 text-xs">
+    <>
       <progress
         aria-label="Daily goal"
         value={Math.min(reviewCount, goal)}
@@ -13,6 +13,6 @@ export function GoalBar({ progress: { goal, reviewCount } }: { progress: Progres
       <span className="text-muted">
         {reviewCount}/{goal}
       </span>
-    </div>
+    </>
   );
 }

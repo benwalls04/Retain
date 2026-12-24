@@ -1,10 +1,11 @@
-import type { Card } from "../../shared/cards.ts";
+import { PRIORITIES, type Card } from "../../shared/cards.ts";
 import {
   MIN_DAYS_SINCE_REVIEW,
   PRIORITY_ODDS,
   STRENGTH_DIVISOR,
 } from "../../shared/review-numbers.ts";
 import { dayOf } from "../../shared/review.ts";
+import { matchesFilter, type CardFilter } from "../filters.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -61,3 +62,18 @@ export function pickCard(cards: Card[], options: PickOptions): Card | undefined 
   );
   return newNext ? (oldestNew ?? older) : (older ?? oldestNew);
 }
+
+/** Weakest first. Equal cards go by priority, then longest since reviewed, then oldest. */
+const byWeakness = (a: Card, b: Card): number =>
+  a.strength - b.strength ||
+  PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority) ||
+  (a.lastReviewedAt ?? 0) - (b.lastReviewedAt ?? 0) ||
+  a.createdAt - b.createdAt;
+
+/** The cards still to come in a filtered review, in order. `rated` holds the ids it is done with. */
+export const leftInRun = (cards: Card[], filter: CardFilter, rated: ReadonlySet<string>): Card[] =>
+  cards
+    .filter(
+      (card) => card.state === "active" && !rated.has(card.id) && matchesFilter(card, filter),
+    )
+    .sort(byWeakness);
