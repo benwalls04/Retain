@@ -14,7 +14,7 @@ Run these steps in order, in the checkout you were started in. The user takes pa
 7. **Push.** Fetch and rebase onto `origin/main`, squash any work-in-progress commits, then `git push origin HEAD:main` as a plain, non-force push.
    - Other tickets land in parallel. For context on a conflict, use `git log`, `git show`, the other ticket's spec in `.claude/specs/` and `gh api repos/{owner}/{repo}/...` (`gh pr` and `gh issue` fail in cloud sessions).
    - If the rebase brought in new commits, repeat step 6 before pushing. If the push is rejected because `main` moved, repeat this step.
-8. **Close.** Once the commit is on `origin/main`, delete the `ticket/<ticket-id>` branch, move the ticket to Done and comment with the commit hash and what was verified.
+8. **Close.** Once the commit is on `origin/main`, move the ticket to Done and comment with the commit hash and what was verified. Delete the `ticket/<ticket-id>` branch if there is one. Cloud sessions can't delete branches, so there, list it under **Changed** in the summary instead.
 
 ## Saving progress
 
