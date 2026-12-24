@@ -12,7 +12,7 @@ export interface CardFields {
   back: string;
   priority: Priority;
   tags: string[];
-  /** Text in the tag field that is not a tag yet. Saving turns it into one. */
+  /** Text in the tag field that narrows the list of tags. Saving adds it only if it is a tag. */
   typedTag: string;
 }
 
@@ -26,7 +26,7 @@ interface CardFormProps {
   title: string;
   fields: CardFields;
   onChange: (fields: CardFields) => void;
-  /** Called only when front and back are filled in, with the typed tag already added. */
+  /** Called only when front and back are filled in, with a tag typed in full already added. */
   onSave: (fields: CardFields) => void;
   onClose: () => void;
   saving: boolean;
@@ -42,9 +42,11 @@ export function CardForm(props: CardFormProps) {
   const { title, fields, onChange, onSave, onClose, saving, message, frontRef, children } = props;
   const cards = useCards();
   const known = (cards.data ?? []).flatMap((card) => card.tags);
-  // Saving waits for the cards to load, because new tags take the spelling of the tags on them.
+  // Saving waits for the cards to load, because tags take the spelling of the tags on them. When
+  // they can't load, only typed text still waits, because it may or may not be a tag.
+  const tagsReady = cards.data !== undefined || (cards.isError && fields.typedTag.trim() === "");
   const canSave =
-    !saving && !cards.isPending && fields.front.trim() !== "" && fields.back.trim() !== "";
+    !saving && tagsReady && fields.front.trim() !== "" && fields.back.trim() !== "";
 
   const change = (changes: Partial<CardFields>) => {
     if (!saving) onChange({ ...fields, ...changes });
@@ -100,7 +102,8 @@ export function CardForm(props: CardFormProps) {
             Save
           </button>
         </div>
-        <main className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-6 pt-2 pb-6">
+        {/* The extra space lets the tag list scroll up, clear of the phone's keyboard. */}
+        <main className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-6 pt-2 pb-6 pointer-coarse:has-data-tag-list:pb-[50dvh]">
           <textarea
             ref={frontRef}
             aria-label="Front"
@@ -120,6 +123,9 @@ export function CardForm(props: CardFormProps) {
             tags={fields.tags}
             typed={fields.typedTag}
             known={known}
+            loaded={cards.data !== undefined}
+            failed={cards.data === undefined && cards.isError}
+            saving={saving}
             onChange={change}
           />
           <fieldset className="flex flex-none rounded-field bg-chip p-1">

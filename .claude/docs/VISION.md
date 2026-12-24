@@ -28,7 +28,7 @@ After three months:
 
 ### Tags
 
-- Nested, such as `cs > databases > indexing`, and created as I type.
+- Nested, such as `cs > databases > indexing`, picked from the ones that exist. A separate pop-up creates a new one, on its own or inside an existing tag, several levels at once.
 - Filtering by a tag includes everything nested under it.
 - Filtering by several tags shows cards matching any of them.
 
@@ -57,7 +57,7 @@ There are three screens, Review, Library and Settings, plus a form for adding ca
 
 - The add button is reachable from every main screen.
 - Only front and back are required.
-- After saving, the form clears and stays open for the next card, keeping the last tags and priority.
+- After saving, the form closes and returns to the screen I opened it from. The next card starts empty, with no tags and medium priority.
 
 ### Library
 

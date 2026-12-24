@@ -8,7 +8,12 @@ const screens = [
   { to: "/settings", name: "Settings" },
 ];
 
-export function Layout() {
+interface LayoutProps {
+  /** Whether a new card was just saved. */
+  saved: boolean;
+}
+
+export function Layout({ saved }: LayoutProps) {
   return (
     <Column>
       <nav className="flex h-16 flex-none items-center gap-[22px] px-6">
@@ -33,6 +38,14 @@ export function Layout() {
       <main className="flex min-h-0 flex-1 flex-col px-6 pt-2">
         <Outlet />
       </main>
+      {/* Taps pass through to whatever is below. */}
+      <output className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+44px)] flex justify-center">
+        {saved && (
+          <span className="rounded-field bg-ink px-5 py-2.5 text-sm font-semibold text-page">
+            Saved
+          </span>
+        )}
+      </output>
     </Column>
   );
 }

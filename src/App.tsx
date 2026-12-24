@@ -39,7 +39,7 @@ export function App() {
 
   return (
     <Routes>
-      <Route element={<Layout />}>
+      <Route element={<Layout saved={newCard.saved} />}>
         <Route index element={<Review edit={reviewEdit} />} />
         <Route path="library" element={<Library view={libraryView} />} />
         <Route path="settings" element={<Settings />} />

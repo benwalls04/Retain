@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addTags, finishTags, suggestTags, toPath, withParents } from "../src/tags.ts";
+import { finishTags, matchingTags, newTag, showPath, toPath, withParents } from "../src/tags.ts";
 
 const known = ["cs/databases/indexing", "cs/apis", "cooking", "history/europe"];
 
@@ -26,54 +26,73 @@ it("lists tags with every level above them once", () => {
   ]);
 });
 
-describe("addTags", () => {
+it("shows a tag with its levels apart", () => {
+  expect(showPath("cs/databases/indexing")).toBe("cs > databases > indexing");
+});
+
+describe("newTag", () => {
   it.each([
-    ["a new tag", "finance", ["cooking", "finance"]],
-    ["several between commas", "finance, art > film,", ["cooking", "finance", "art/film"]],
-    ["nothing for empty text", " , > ", ["cooking"]],
-    ["no duplicate", "cooking", ["cooking"]],
-    ["no duplicate in other capitals", "Cooking", ["cooking"]],
-    ["the spelling of a parent in use", "CS/new", ["cooking", "cs/new"]],
-    ["the spelling of every level in use", "Cs > DATABASES > New", ["cooking", "cs/databases/New"]],
-    ["the spelling of a tag added just before", "Art, art/film", ["cooking", "Art", "Art/film"]],
-  ])("adds %s", (_, text, tags) => {
-    expect(addTags(["cooking"], text, known)).toEqual(tags);
+    ["at the top level", "", ["finance"], "finance"],
+    ["with several levels", "", ["geography", "us capitals"], "geography/us capitals"],
+    ["inside a tag", "cs/databases", ["sql", "joins"], "cs/databases/sql/joins"],
+    ["ignoring empty names", "", ["", " geography ", " ", "us capitals"], "geography/us capitals"],
+    ["with separators in a name", "", ["geography > europe/west"], "geography/europe/west"],
+    ["as nothing without a name", "cs", ["", " > "], ""],
+    ["with the spelling of levels in use", "", ["CS", "Databases", "New"], "cs/databases/New"],
+    ["with the spelling inside a tag", "cs", ["APIs"], "cs/apis"],
+  ])("makes a tag %s", (_, parent, names, tag) => {
+    expect(newTag(parent, names, known)).toBe(tag);
   });
 
   it("keeps an exact match when both spellings are in use", () => {
-    expect(addTags([], "CS", ["cs", "CS"])).toEqual(["CS"]);
-    expect(addTags([], "cs", ["cs", "CS"])).toEqual(["cs"]);
+    expect(newTag("", ["CS"], ["cs", "CS"])).toBe("CS");
+    expect(newTag("", ["cs"], ["cs", "CS"])).toBe("cs");
   });
 });
 
-it("finishes a card's tags with the typed one, matching the spelling of all of them", () => {
-  expect(finishTags(["CS/new", "art"], "cooking", known)).toEqual(["cs/new", "art", "cooking"]);
-  expect(finishTags(["Cooking", "cooking"], "", known)).toEqual(["cooking"]);
+describe("finishTags", () => {
+  it.each([
+    ["adds a tag typed in full", ["art"], "COOKING", ["art", "cooking"]],
+    ["adds a parent typed in full", [], "cs > Databases", ["cs/databases"]],
+    ["drops text that is not a tag", ["art"], "cook", ["art"]],
+    ["drops a new tag inside a known one", [], "cs/new", []],
+    ["drops a tag followed by a comma", [], "cooking,", []],
+    ["adds nothing without text", ["art"], " ", ["art"]],
+    ["adds no duplicate", ["cooking"], "Cooking", ["cooking"]],
+    ["matches the spelling of every tag", ["CS/new", "Cooking", "cooking"], "", ["cs/new", "cooking"]],
+  ])("%s", (_, tags, typed, finished) => {
+    expect(finishTags(tags, typed, known)).toEqual(finished);
+  });
 });
 
-describe("suggestTags", () => {
+describe("matchingTags", () => {
   it.each([
-    ["", []],
     ["data", ["cs/databases", "cs/databases/indexing"]],
     ["CS", ["cs", "cs/apis", "cs/databases", "cs/databases/indexing"]],
     ["cs >", ["cs/apis", "cs/databases", "cs/databases/indexing"]],
     ["cs > d", ["cs/databases", "cs/databases/indexing"]],
     ["zzz", []],
-  ])("offers matches for %j", (typed, suggestions) => {
-    expect(suggestTags(typed, known, [])).toEqual(suggestions);
+  ])("lists matches for %j", (typed, matches) => {
+    expect(matchingTags(typed, known, [])).toEqual(matches);
+  });
+
+  it("lists every tag and parent that is not on the card when nothing is typed", () => {
+    expect(matchingTags("", known, ["cooking", "cs/apis"])).toEqual([
+      "cs",
+      "cs/databases",
+      "cs/databases/indexing",
+      "history",
+      "history/europe",
+    ]);
+    const many = Array.from({ length: 60 }, (_, index) => `tag${index}`);
+    expect(matchingTags("", many, [])).toHaveLength(60);
   });
 
   it("puts the start of a tag, then the start of a level, before other matches", () => {
-    expect(suggestTags("in", ["finance", "cs/indexing", "investing"], [])).toEqual([
+    expect(matchingTags("in", ["finance", "cs/indexing", "investing"], [])).toEqual([
       "investing",
       "cs/indexing",
       "finance",
     ]);
-  });
-
-  it("leaves out tags already on the card, and stops at six", () => {
-    expect(suggestTags("cook", known, ["cooking"])).toEqual([]);
-    const many = Array.from({ length: 9 }, (_, index) => `tag${index}`);
-    expect(suggestTags("tag", many, [])).toHaveLength(6);
   });
 });

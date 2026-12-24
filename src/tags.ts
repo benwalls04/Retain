@@ -29,41 +29,43 @@ function matchSpelling(path: string, inUse: string[]): string {
   return matched;
 }
 
-function addPaths(tags: string[], paths: string[], known: string[]): string[] {
-  const added = [...tags];
-  for (const path of paths) {
-    const tag = matchSpelling(path, withParents([...known, ...added]));
-    if (!added.includes(tag)) added.push(tag);
-  }
-  return added;
+/** A tag as shown to the user, such as "cs > databases". */
+export const showPath = (tag: string): string => tag.replaceAll("/", " > ");
+
+/**
+ * The path of a tag made of these names, each nested inside the one before, or "" when they are
+ * all empty. `parent` is the tag to put it in, or "" for the top level.
+ */
+export function newTag(parent: string, names: string[], known: string[]): string {
+  const path = toPath(names.join("/"));
+  if (path === "") return "";
+  return matchSpelling(parent === "" ? path : `${parent}/${path}`, withParents(known));
 }
 
-const toPaths = (text: string) =>
-  text
-    .split(",")
-    .map(toPath)
-    .filter((path) => path !== "");
+/**
+ * The tags to save, including typed text that is exactly a known tag. Matches the spelling of
+ * every tag again, because some may have been added before the known tags had loaded.
+ */
+export function finishTags(tags: string[], typed: string, known: string[]): string[] {
+  const finished: string[] = [];
+  for (const path of tags) {
+    const tag = matchSpelling(path, withParents([...known, ...finished]));
+    if (!finished.includes(tag)) finished.push(tag);
+  }
+  const inUse = withParents([...known, ...finished]);
+  const typedTag = matchSpelling(toPath(typed), inUse);
+  if (inUse.includes(typedTag) && !finished.includes(typedTag)) finished.push(typedTag);
+  return finished;
+}
 
 /**
- * Adds typed text to a card's tags, one tag for each part between commas.
- * `known` holds the tags on every card.
+ * The known tags and their parents that contain the typed text, best matches first. Without
+ * text, all of them. Leaves out the tags already on the card.
  */
-export const addTags = (tags: string[], text: string, known: string[]): string[] =>
-  addPaths(tags, toPaths(text), known);
-
-/**
- * The tags to save, including typed text that isn't a tag yet. Matches the spelling of every tag
- * again, because some may have been added before the known tags had loaded.
- */
-export const finishTags = (tags: string[], typed: string, known: string[]): string[] =>
-  addPaths([], [...tags, ...toPaths(typed)], known);
-
-/** Up to six known tags or their parents that contain the typed text, best matches first. */
-export function suggestTags(typed: string, known: string[], tags: string[]): string[] {
+export function matchingTags(typed: string, known: string[], tags: string[]): string[] {
   const path = toPath(typed).toLowerCase();
-  if (path === "") return [];
   // After a separator, only what is nested under the typed level matches.
-  const query = /[>/]\s*$/.test(typed) ? `${path}/` : path;
+  const query = path !== "" && /[>/]\s*$/.test(typed) ? `${path}/` : path;
   const rank = (tag: string) => {
     const text = tag.toLowerCase();
     if (text.startsWith(query)) return 0;
@@ -72,6 +74,5 @@ export function suggestTags(typed: string, known: string[], tags: string[]): str
   };
   return withParents(known)
     .filter((tag) => !tags.includes(tag) && rank(tag) < 3)
-    .sort((a, b) => rank(a) - rank(b))
-    .slice(0, 6);
+    .sort((a, b) => rank(a) - rank(b));
 }

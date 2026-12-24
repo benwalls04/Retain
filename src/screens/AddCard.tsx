@@ -18,6 +18,8 @@ export function useNewCard() {
   const saving = useRef(false);
   const [fields, setFields] = useState(emptyCard);
   const [savedCount, setSavedCount] = useState(0);
+  /** Closes the form. Null while it isn't open, so a save that ends then moves the user nowhere. */
+  const closeFormRef = useRef<(() => void) | null>(null);
 
   // Hides "Saved" again. Each save starts the time over.
   useEffect(() => {
@@ -45,9 +47,9 @@ export function useNewCard() {
     try {
       const { typedTag: _, ...newCard } = card;
       await createCard.mutateAsync(newCard);
-      setFields({ ...emptyCard, priority: card.priority, tags: card.tags });
+      setFields(emptyCard);
       setSavedCount((count) => count + 1);
-      front.current?.focus();
+      closeFormRef.current?.();
     } catch {
       // The form shows createCard.isError, and the fields are still filled in.
     } finally {
@@ -58,6 +60,7 @@ export function useNewCard() {
   return {
     fields,
     front,
+    closeFormRef,
     change,
     open,
     save,
@@ -69,7 +72,7 @@ export function useNewCard() {
 
 export function AddCard({ newCard }: { newCard: ReturnType<typeof useNewCard> }) {
   const close = useClose("/");
-  const { fields, front, change, open, save, saving, failed, saved } = newCard;
+  const { fields, front, closeFormRef, change, open, save, saving, failed } = newCard;
 
   useLayoutEffect(() => {
     open();
@@ -77,6 +80,14 @@ export function AddCard({ newCard }: { newCard: ReturnType<typeof useNewCard> })
     // Only when the form opens.
     // oxlint-disable-next-line react/exhaustive-deps
   }, []);
+
+  // Every time, because `close` depends on the latest address.
+  useLayoutEffect(() => {
+    closeFormRef.current = close;
+    return () => {
+      closeFormRef.current = null;
+    };
+  });
 
   return (
     <CardForm
@@ -87,9 +98,7 @@ export function AddCard({ newCard }: { newCard: ReturnType<typeof useNewCard> })
       onClose={close}
       saving={saving}
       frontRef={front}
-      message={
-        failed ? <span className="text-danger">Can’t save. Try again.</span> : saved && "Saved"
-      }
+      message={failed && <span className="text-danger">Can’t save. Try again.</span>}
     />
   );
 }
