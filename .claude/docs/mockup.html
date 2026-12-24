@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Retain mockups</title>
+<meta name="claude:search" content="The design for a flashcard app called Retain, shown as iPhone screens in a calm teal: Review, Add, Edit, Library, Settings and filtering. Tap a review card to flip it, and switch every screen between light and dark. App mockups, UI design.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101112);--ink:light-dark(#17181a,#f0f0ee);--sub:light-dark(#5d6066,#a3a6ab);--band:light-dark(#eeeeec,#1b1c1e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.in{max-width:1272px;margin:auto;padding-inline:16px}
+h1{font-size:34px;line-height:1.1;font-weight:600;letter-spacing:-.02em;margin:32px 0 6px}
+header p,section p{margin:0;color:var(--sub);max-width:66ch}
+#bar{position:sticky;top:0;z-index:5;background:var(--bg);padding-block:12px}
+#modes{display:inline-flex;background:var(--band);border-radius:10px;padding:3px}
+#modes button{font:500 15px Figtree,sans-serif;min-height:44px;padding:0 18px;border:0;border-radius:8px;background:none;color:var(--ink);cursor:pointer}
+#modes button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:2px solid #3b7dd8;outline-offset:2px}
+section{padding-block:28px 36px}section:nth-of-type(odd){background:var(--band)}
+h2{font-size:24px;line-height:1.2;font-weight:600;margin:0 0 4px}
+.row{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x proximity;padding:22px 16px 6px;max-width:1272px;margin:auto}
+figure{margin:0;flex:none;scroll-snap-align:center}figcaption{font-size:15px;font-weight:500;margin-bottom:8px}
+
+.ph{--p:#e6efef;--t:#17302f;--s:#4c6664;--l:#cddcda;--c:#fff;--a:#17615c;--at:#fff;--k:#d6e4e3;--sg:#fff;--d:#b3261e;--dt:#fff;
+zoom:.71;width:390px;height:844px;border-radius:52px;background:var(--p);color:var(--t);font:18px/1.4 Figtree,sans-serif;display:flex;flex-direction:column;position:relative;overflow:hidden;box-shadow:0 0 0 9px #0b0b0c,0 0 0 10px #55575c;margin:10px}
+.dk .ph{--p:#0e1b1b;--t:#e3efee;--s:#9ab3b1;--l:#294040;--c:#182a2a;--a:#8ed0c8;--at:#0b2a27;--k:#213838;--sg:#3a5755;--d:#f2a49c;--dt:#3b0d09}
+@media(max-width:600px){.ph{zoom:.8}}
+.ph svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.st{height:54px;flex:none;display:flex;justify-content:space-between;padding:18px 34px 0;font-weight:600;font-size:16px}
+.st i{width:25px;height:12px;border-radius:4px;background:currentColor;margin-top:5px}
+.x{display:flex;align-items:center;gap:12px}.sb{justify-content:space-between}.m{color:var(--s)}
+.ic{width:44px;height:44px;display:grid;place-items:center;flex:none}
+.nav{flex:none;height:64px;padding:0 24px;gap:22px;color:var(--s)}.nav b{color:var(--t);font-weight:600}.nav .ic{color:var(--t)}
+.main{flex:1;display:flex;flex-direction:column;padding:8px 24px 0;min-height:0}
+.goal{height:38px;margin:-6px 0 12px;font-size:15px}.goal .ic{margin:0 -11px 0 -8px}.pg{flex:1;height:5px;border-radius:5px;background:var(--l);overflow:hidden}.pg i{display:block;height:100%;background:var(--a)}
+.box{flex:1;position:relative;perspective:1400px;min-height:0}
+.flip{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .35s;cursor:pointer;border-radius:30px}
+.back .flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;background:var(--c);border-radius:30px;padding:32px;display:grid;place-items:center;text-align:center;backface-visibility:hidden;-webkit-backface-visibility:hidden;font-size:30px;line-height:1.28;font-weight:500;text-wrap:balance}
+.face+.face{transform:rotateY(180deg);font-size:24px;line-height:1.42;font-weight:400}
+.box>.ic{position:absolute;top:12px;right:12px;color:var(--s)}
+.box{margin-bottom:30px}
+.rate{position:absolute;left:16px;right:16px;bottom:16px;display:flex;gap:10px;font-size:18px;line-height:1.4}
+.rate div,.btn{min-height:60px;display:grid;place-items:center;font-weight:600}
+.rate div{flex:1;font-size:20px}.rate .y{color:var(--a)}
+.btn{flex:none;border-radius:18px;background:var(--a);color:var(--at)}
+.add{width:54px;height:54px;margin-left:auto;flex:none;border-radius:50%;background:var(--a);color:var(--at);display:grid;place-items:center}
+.fld{background:var(--c);border-radius:20px;padding:18px 20px;margin-bottom:14px}.ta{height:150px;font-size:20px}
+.chip{display:inline-block;background:var(--k);border-radius:20px;padding:8px 15px;font-size:16px}.chip.on{background:var(--a);color:var(--at)}
+.seg{display:flex;background:var(--k);border-radius:20px;padding:4px}.seg div{flex:1;text-align:center;padding:12px;border-radius:16px}.seg .on{background:var(--sg);font-weight:600}
+.li{padding:17px 0;border-bottom:1px solid var(--l)}.li div{font-size:15px;color:var(--s);margin-top:2px}
+.pan{background:var(--c);border-radius:22px;padding:4px 20px}.pan>div{min-height:72px}.pan>div+div{border-top:1px solid var(--l)}.rd{background:var(--k);border-radius:50%}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:22px;padding-bottom:70px;font-size:26px;font-weight:500}.mid .btn{padding:0 38px;font-size:18px}
+.scrim{position:absolute;inset:0;background:#0009;display:flex;flex-direction:column;justify-content:flex-end}
+.sheet{background:var(--p);border-radius:32px 32px 0 0;padding:28px 24px 42px}.sheet .g{display:flex;flex-wrap:wrap;gap:9px;margin:10px 0 24px}
+.won{position:absolute;inset:0;border-radius:30px;background:var(--a);color:var(--at);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:32px;font-weight:600;cursor:pointer}
+.won span{font-size:20px;font-weight:400}.won .go{position:absolute;bottom:34px;font-size:17px}
+.hm{position:absolute;bottom:8px;left:50%;margin-left:-68px;width:136px;height:5px;border-radius:5px;background:currentColor}
+@media(prefers-reduced-motion:reduce){.flip{transition:none}}
+.add svg{width:28px;height:28px}
+.long{position:absolute;inset:60px 28px 92px;overflow-y:auto;text-align:left;text-wrap:pretty;font-size:19px;line-height:1.5;padding-bottom:28px;-webkit-mask:linear-gradient(#000 calc(100% - 44px),#0000);mask:linear-gradient(#000 calc(100% - 44px),#0000)}
+section .long p{margin:0 0 14px;color:var(--t)}
+.del{color:var(--d)}.btn.no{background:var(--d);color:var(--dt)}.btn.alt{background:var(--k);color:var(--t);margin-top:12px}
+</style></head><body>
+<header class="in"><h1>Retain mockups</h1><p>Tap a review card to flip it. The cards are samples.</p></header>
+<div id="bar"><div class="in"><div id="modes"><button id="light" aria-pressed="true">Light</button><button id="dark" aria-pressed="false">Dark</button></div></div></div>
+<main id="out"></main>
+<script>{
+const P={edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',filter:'<path d="M4 7h16M7 12h10M10 17h4"/>',plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',find:'<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>'};
+const i=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`,ic=(n,c='')=>`<span class="ic ${c}">${i(n)}</span>`;
+const nav=on=>`<div class="nav x">${['Review','Library','Settings'].map(n=>n===on?`<b>${n}</b>`:`<span>${n}</span>`).join('')}<span class="add">${i('plus')}</span></div>`;
+const goal=n=>`<div class="goal x"><div class="pg"><i style="width:${n*5}%"></i></div><span class="m">${n}/20</span>${ic('filter')}</div>`;
+const short="Reading the table itself. The index already holds every column the query needs.";
+const review=(head,back,q="What does a covering index let a query skip?",a=short)=>`${nav('Review')}<div class="main ${back?'back':''}">${head}<div class="box"><div class="flip" role="button" tabindex="0" aria-label="Flip card"><div class="face">${q}</div><div class="face">${a}<div class="rate"><div>Forgot</div><div class="y">Got it</div></div></div></div>${ic('edit')}</div></div>`;
+const seg='<div class="seg"><div>Low</div><div class="on">Medium</div><div>High</div></div>';
+const form=(f,b,tag,extra)=>`<div class="nav x sb"><span class="ic" style="margin:0 0 0 -10px">${i('x')}</span><span class="chip on" style="font-weight:600;padding:10px 22px">Save</span></div><div class="main"><div class="fld ta">${f}</div><div class="fld ta">${b}</div><div class="fld x"><span class="chip">${tag}</span><span class="m">Add tag</span></div>${seg}${extra}</div>`;
+const cards=[['What does a covering index let a query skip?','indexing'],['Why does bread go stale faster in the fridge?','cooking'],['What is the sunk cost fallacy?','biases'],['What does idempotent mean for an API call?','apis'],['Which treaty ended the Thirty Years’ War?','europe'],['What does the p-value measure?','statistics'],['How does compound interest grow?','finance']];
+const library=nav('Library')+`<div class="main"><div class="x" style="margin-bottom:8px"><div class="fld x m" style="flex:1;margin:0;padding:14px 18px">${i('find')}Search</div>${ic('filter')}</div><div style="overflow:hidden">${cards.map(c=>`<div class="li">${c[0]}<div>${c[1]}</div></div>`).join('')}</div></div>`;
+const chips=(a,on)=>`<div class="g">${a.map(t=>`<span class="chip ${on.includes(t)?'on':''}">${t}</span>`).join('')}</div>`;
+const long='<div class="long"><p>Each transaction sees a snapshot of the database from the moment it started, so readers and writers rarely block each other.</p><p>Updating a row writes a new version and keeps the old one. Every version records which transaction created it and which one replaced it.</p><p>A read picks the newest version that was committed before its snapshot.</p><p>Old versions pile up, so a background job removes the ones that no running transaction can still see. In Postgres that job is called vacuum.</p><p>A long transaction holds back that cleanup, which is why tables can bloat while one stays open.</p></div>';
+const editing=form('What does a covering index let a query skip?',short,'indexing ×','<div class="x sb m" style="padding:22px 8px"><span>Archive</span><span class="del">Delete</span></div>');
+const G=[
+['Review','The front and back never show together, and the ratings are on the back of the card. Reaching the goal shows its own card once. Tap it here to continue.',[
+['Front',review(goal(12))],['Back',review(goal(12),1)],['Goal reached',nav('Review')+`<div class="main">${goal(20)}<div class="box"><div class="won" role="button" tabindex="0">Goal reached<span>7 day streak</span><span class="go">Swipe to continue</span></div></div></div>`],
+['No cards left',nav('Review')+`<div class="main">${goal(20)}<div class="mid">No cards left today<div class="btn">Go again</div></div></div>`]]],
+['Everything else','Archive and Delete moved from the card into the edit screen.',[
+['Add',form('<span class="m">Front</span>','<span class="m">Back</span>','cooking ×','')],
+['Edit',editing],
+['Library',library],
+['Settings',nav('Settings')+`<div class="main"><div class="pan"><div class="x sb">Daily goal<span class="x">${ic('minus','rd')}<b>20</b>${ic('plus','rd')}</span></div><div class="x sb">Streak<span class="m">6 days</span></div></div></div>`]]],
+['Filtering and details','One filter icon opens the same sheet from Review and Library. Active and Archived show only in the Library. Long answers scroll above the ratings, and Delete asks first.',[
+['Filter sheet',library+`<div class="scrim"><div class="sheet"><span class="m">Tags</span>${chips(['cs','databases','apis','cooking','history','statistics'],['databases'])}<span class="m">Priority</span>${chips(['Low','Medium','High'],[])}<span class="m">Show</span>${chips(['Active','Archived'],['Active'])}<div class="btn">Show 14 cards</div></div></div>`],
+['Filtered review',review('<div class="goal x"><span class="chip on">databases ×</span><span class="m" style="margin-left:auto">14 left</span>'+ic('filter')+'</div>')],
+['Long answer',review(goal(12),1,'How does MVCC let readers and writers work at the same time?',long)],
+['Delete',editing+`<div class="scrim"><div class="sheet"><div style="font-size:24px;font-weight:600">Delete this card?</div><div class="m" style="margin:4px 0 24px">You can’t undo this.</div><div class="btn no">Delete</div><div class="btn alt">Cancel</div></div></div>`]]]];
+const nextMain=review(goal(20)).replace(nav('Review'),'');
+const out=document.getElementById('out'),light=document.getElementById('light'),dark=document.getElementById('dark');
+out.innerHTML=G.map(([h,p,s])=>`<section><div class="in"><h2>${h}</h2><p>${p}</p></div><div class="row">${s.map(([n,b])=>`<figure><figcaption>${n}</figcaption><div class="ph"><div class="st"><span>9:41</span><i></i></div>${b}<div class="hm"></div></div></figure>`).join('')}</div></section>`).join('');
+const flip=e=>{const w=e.target.closest('.won');if(w){w.closest('.main').outerHTML=nextMain;return}if(e.target.closest('.rate'))return;const f=e.target.closest('.flip');if(f)f.closest('.main').classList.toggle('back')};
+out.addEventListener('click',flip);
+out.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest('.flip,.won')){e.preventDefault();flip(e)}});
+const set=k=>{out.classList.toggle('dk',k);light.setAttribute('aria-pressed',!k);dark.setAttribute('aria-pressed',k)};
+light.onclick=()=>set(false);dark.onclick=()=>set(true);
+}</script></body></html>
