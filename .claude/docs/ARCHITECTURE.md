@@ -113,13 +113,13 @@ The repo is public. Secrets, admin keys and card data never go in it.
 
 ## Deployment
 
-- **Chosen:** a GitHub Action named Deploy that the user starts with **Run workflow**. It takes the latest `main`, runs the tests, applies migrations to production, then publishes the Worker to Cloudflare's free plan. It stops if any step fails.
+- **Chosen:** a GitHub Action named Deploy that the user starts with **Run workflow**. It takes the latest `main`, runs the tests, applies migrations to production, then publishes the Worker to Cloudflare's free plan and checks that the live app loads and accepts the password. It stops if any step fails.
 - **Why:** tickets go straight to `main` without a PR, so the user decides when they reach the app they use every day.
 - **Rejected:** deploying on every push to `main`.
 
 ### Backups
 
-- **Chosen:** a weekly GitHub Action exports the production database to the private `retain-backups` repo.
+- **Chosen:** a weekly GitHub Action exports the production database to the private `retain-backups` repo. Each run first restores the export into a throwaway local database, so a backup that cannot be restored is never saved, and enables its own schedule again, because GitHub turns schedules off after 60 quiet days.
 - **Why:** it keeps a copy outside Cloudflare. D1 can also be rolled back to any point in the last 7 days on the free plan, which covers recent mistakes.
 
 ## V2 direction
