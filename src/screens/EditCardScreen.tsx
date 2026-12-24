@@ -1,20 +1,34 @@
 import { useState } from "react";
 import { Navigate, useParams } from "react-router";
+import type { CardState } from "../../shared/cards.ts";
 import { useCards } from "../api/queries.ts";
+import type { CardFields } from "../ui/CardForm.tsx";
 import { CardsProblem } from "../ui/CardsProblem.tsx";
 import { Column } from "../ui/Column.tsx";
 import { EditCard } from "../ui/EditCard.tsx";
 import { useClose } from "../ui/useClose.ts";
-import type { LibraryView } from "./Library.tsx";
 
-export function EditLibraryCard({ view }: { view: LibraryView }) {
-  const { draft, setDraft } = view;
+/** An unfinished edit, kept in case the sign-in expires and the sign-in screen takes over. */
+export type EditDraft = { id: string; fields: CardFields } | null;
+
+interface EditCardScreenProps {
+  /** The address to return to, also used when the card can't be opened. */
+  home: string;
+  /** Opens only cards in this state. */
+  state?: CardState;
+  /** Kept above the screens. Whatever is at `home` clears it. */
+  draft: EditDraft;
+  setDraft: (draft: EditDraft) => void;
+}
+
+/** Edits the card whose id is in the address. */
+export function EditCardScreen({ home, state, draft, setDraft }: EditCardScreenProps) {
   const { id } = useParams();
-  const close = useClose("/library");
-  const query = useCards();
+  const close = useClose(home);
+  const query = useCards(state);
   const found = query.data?.find((card) => card.id === id);
 
-  // Kept once found, so the form stays while a delete here, or on another device, removes the card.
+  // Kept once found, so the form stays while a change here, or on another device, removes the card.
   const [opened, setOpened] = useState(found);
   if (found && found.id !== opened?.id) setOpened(found);
 
@@ -30,7 +44,7 @@ export function EditLibraryCard({ view }: { view: LibraryView }) {
       />
     );
   }
-  if (query.data) return <Navigate to="/library" replace />;
+  if (query.data) return <Navigate to={home} replace />;
   return (
     <Column>
       <main className="flex flex-1 flex-col px-6">

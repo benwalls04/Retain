@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useNavigate } from "react-router";
 import { useCards } from "../api/queries.ts";
 import { FlipCard } from "../review/FlipCard.tsx";
 import { GoalBar } from "../review/GoalBar.tsx";
@@ -7,17 +8,30 @@ import { useReviewSession } from "../review/ReviewProvider.tsx";
 import { useProgress } from "../review/useProgress.ts";
 import { CardsProblem } from "../ui/CardsProblem.tsx";
 import { Message } from "../ui/Message.tsx";
+import type { EditDraft } from "./EditCardScreen.tsx";
 
-export function Review() {
+/** What to keep while a card is edited during review. Used above the screens. */
+export function useReviewEdit() {
+  const [draft, setDraft] = useState<EditDraft>(null);
+  /** The turn whose card was on its back when Edit opened, to show that side again. */
+  const [flippedTurn, setFlippedTurn] = useState<number | null>(null);
+  return { draft, setDraft, flippedTurn, setFlippedTurn };
+}
+
+type ReviewEdit = ReturnType<typeof useReviewEdit>;
+
+export function Review({ edit }: { edit: ReviewEdit }) {
   return (
     <>
       <h1 className="sr-only">Review</h1>
-      <ReviewStream />
+      <ReviewStream edit={edit} />
     </>
   );
 }
 
-function ReviewStream() {
+function ReviewStream({ edit }: { edit: ReviewEdit }) {
+  const { flippedTurn, setFlippedTurn, setDraft } = edit;
+  const navigate = useNavigate();
   const session = useReviewSession();
   const { currentId, turn, saveFailed, celebration } = useSyncExternalStore(
     session.subscribe,
@@ -32,6 +46,12 @@ function ReviewStream() {
   useLayoutEffect(() => {
     if (cards) session.setCards(cards);
   }, [session, cards, dataUpdatedAt]);
+
+  // Being here again means that an edit was saved or given up. The card has its side by now.
+  useLayoutEffect(() => {
+    setDraft(null);
+    setFlippedTurn(null);
+  }, [setDraft, setFlippedTurn]);
 
   // Cards come back at 4 AM even if the app is left open on "No cards left today".
   useEffect(() => {
@@ -61,7 +81,16 @@ function ReviewStream() {
       {celebration !== null ? (
         <GoalCard streak={celebration} onContinue={() => session.endCelebration()} />
       ) : card ? (
-        <FlipCard key={turn} card={card} onRate={(rating) => session.rate(rating)} />
+        <FlipCard
+          key={turn}
+          card={card}
+          startFlipped={turn === flippedTurn}
+          onRate={(rating) => session.rate(rating)}
+          onEdit={(flipped) => {
+            setFlippedTurn(flipped ? turn : null);
+            void navigate(`/edit/${encodeURIComponent(card.id)}`);
+          }}
+        />
       ) : cards.length === 0 ? (
         <Message text="No cards yet" />
       ) : (

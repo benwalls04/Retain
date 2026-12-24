@@ -3,19 +3,18 @@ import { Link } from "react-router";
 import type { Card } from "../../shared/cards.ts";
 import { useCards } from "../api/queries.ts";
 import { isFiltering, lastLevel, matchesFilter, matchesSearch, noFilter } from "../filters.ts";
-import type { CardFields } from "../ui/CardForm.tsx";
 import { CardsProblem } from "../ui/CardsProblem.tsx";
 import { FilterSheet } from "../ui/FilterSheet.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { Message } from "../ui/Message.tsx";
+import type { EditDraft } from "./EditCardScreen.tsx";
 
 /** What the Library shows. Used above the screens, so that it survives leaving the Library. */
 export function useLibraryView() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState(noFilter);
   const scrollRef = useRef(0);
-  /** An unfinished edit, kept in case the sign-in expires and the sign-in screen takes over. */
-  const [draft, setDraft] = useState<{ id: string; fields: CardFields } | null>(null);
+  const [draft, setDraft] = useState<EditDraft>(null);
   return { search, setSearch, filter, setFilter, scrollRef, draft, setDraft };
 }
 

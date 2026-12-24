@@ -1,9 +1,9 @@
 import { Navigate, Route, Routes } from "react-router";
 import { useSession } from "./api/queries.ts";
 import { AddCard, useNewCard } from "./screens/AddCard.tsx";
-import { EditLibraryCard } from "./screens/EditLibraryCard.tsx";
+import { EditCardScreen } from "./screens/EditCardScreen.tsx";
 import { Library, useLibraryView } from "./screens/Library.tsx";
-import { Review } from "./screens/Review.tsx";
+import { Review, useReviewEdit } from "./screens/Review.tsx";
 import { Settings } from "./screens/Settings.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
 import { Column } from "./ui/Column.tsx";
@@ -14,6 +14,7 @@ export function App() {
   const session = useSession();
   const newCard = useNewCard();
   const libraryView = useLibraryView();
+  const reviewEdit = useReviewEdit();
 
   if (session.data === undefined) {
     // Counts rather than isError, which is false again while a retry runs.
@@ -39,12 +40,32 @@ export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Review />} />
+        <Route index element={<Review edit={reviewEdit} />} />
         <Route path="library" element={<Library view={libraryView} />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
-      <Route path="library/:id" element={<EditLibraryCard view={libraryView} />} />
+      <Route
+        path="edit/:id"
+        element={
+          <EditCardScreen
+            home="/"
+            state="active"
+            draft={reviewEdit.draft}
+            setDraft={reviewEdit.setDraft}
+          />
+        }
+      />
+      <Route
+        path="library/:id"
+        element={
+          <EditCardScreen
+            home="/library"
+            draft={libraryView.draft}
+            setDraft={libraryView.setDraft}
+          />
+        }
+      />
       <Route path="add" element={<AddCard newCard={newCard} />} />
     </Routes>
   );
