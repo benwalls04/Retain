@@ -1,12 +1,11 @@
-import type { Card, CardState, Priority } from "../../shared/cards.ts";
-import { isFiltering, noFilter, tagChoices, type CardFilter } from "../filters.ts";
+import type { CardState } from "../../shared/cards.ts";
+import { isWithinTag, withParents } from "../../shared/tags.ts";
+import { useTags } from "../api/queries.ts";
+import { isFiltering, noFilter, toggleTag, type CardFilter } from "../filters.ts";
+import { priorities } from "./priorities.ts";
+import type { Choice } from "./Segments.tsx";
 import { Sheet } from "./Sheet.tsx";
-
-export const priorities: Choice<Priority>[] = [
-  { value: "low", name: "Low" },
-  { value: "medium", name: "Medium" },
-  { value: "high", name: "High" },
-];
+import { TagsProblem, TickRow, type Tick } from "./TagTree.tsx";
 
 const states: Choice<CardState>[] = [
   { value: "active", name: "Active" },
@@ -14,8 +13,6 @@ const states: Choice<CardState>[] = [
 ];
 
 interface FilterSheetProps {
-  /** The cards whose tags to offer. */
-  cards: Card[];
   filter: CardFilter;
   onChange: (filter: CardFilter) => void;
   /** Called for any way of closing, except Show when `onShow` is given. */
@@ -28,8 +25,7 @@ interface FilterSheetProps {
 }
 
 export function FilterSheet(props: FilterSheetProps) {
-  const { cards, filter, onChange, onClose, onShow = onClose, count, withStates = false } = props;
-  const tags = tagChoices(cards, filter.tags).map(({ tag, name }) => ({ value: tag, name }));
+  const { filter, onChange, onClose, onShow = onClose, count, withStates = false } = props;
 
   return (
     <Sheet label="Filter" onClose={onClose}>
@@ -43,14 +39,6 @@ export function FilterSheet(props: FilterSheetProps) {
           >
             Clear
           </button>
-        )}
-        {tags.length > 0 && (
-          <Chips
-            title="Tags"
-            choices={tags}
-            chosen={filter.tags}
-            onChange={(chosen) => onChange({ ...filter, tags: chosen })}
-          />
         )}
         <Chips
           title="Priority"
@@ -66,6 +54,7 @@ export function FilterSheet(props: FilterSheetProps) {
             onChange={(chosen) => onChange({ ...filter, states: chosen })}
           />
         )}
+        <TagTicks chosen={filter.tags} onChange={(tags) => onChange({ ...filter, tags })} />
       </div>
       <button type="button" className="btn" onClick={onShow}>
         Show {count} {count === 1 ? "card" : "cards"}
@@ -74,9 +63,40 @@ export function FilterSheet(props: FilterSheetProps) {
   );
 }
 
-interface Choice<Value extends string> {
-  value: Value;
-  name: string;
+interface TagTicksProps {
+  chosen: string[];
+  onChange: (chosen: string[]) => void;
+}
+
+function TagTicks({ chosen, onChange }: TagTicksProps) {
+  const query = useTags();
+
+  const tickOf = (tag: string): Tick => {
+    if (tag === "") return chosen.length === 0 ? "on" : "off";
+    if (chosen.includes(tag)) return "on";
+    return chosen.some((other) => isWithinTag(tag, other)) ? "part" : "off";
+  };
+
+  return (
+    <fieldset className="mb-4">
+      <legend className="mb-1.5 text-muted">Tags</legend>
+      {query.data ? (
+        <ul>
+          {/* A chosen tag that is gone, such as one renamed on another device, can be unticked. */}
+          {["", ...withParents([...query.data, ...chosen])].map((tag) => (
+            <TickRow
+              key={tag}
+              tag={tag}
+              tick={tickOf(tag)}
+              onTick={() => onChange(tag === "" ? [] : toggleTag(chosen, tag))}
+            />
+          ))}
+        </ul>
+      ) : (
+        <TagsProblem query={query} />
+      )}
+    </fieldset>
+  );
 }
 
 interface ChipsProps<Value extends string> {

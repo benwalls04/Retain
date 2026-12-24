@@ -23,12 +23,15 @@ After three months:
 
 - Text front and text back. Review always shows the front first.
 - A priority: high, medium (default) or low. Only I change it.
-- Any number of tags, or none.
+- One tag, or none.
 - A state: active or archived. V2 adds draft. Only active cards can appear in review.
 
 ### Tags
 
-- Nested, such as `cs > databases > indexing`, picked from the ones that exist. A separate pop-up creates a new one, on its own or inside an existing tag, several levels at once.
+- Nested up to four levels deep, such as `cs > databases > indexing`. A card's one tag can be at any level, and the levels above it come with it.
+- Shown everywhere as the same indented tree, with "All cards" at the top. A card's tag is chosen from the tree, and new tags are added there, inside any other.
+- Always lower case.
+- A tag stays until I delete it, even when no card uses it.
 - Filtering by a tag includes everything nested under it.
 - Filtering by several tags shows cards matching any of them.
 
@@ -57,12 +60,14 @@ There are three screens, Review, Library and Settings, plus a form for adding ca
 
 - The add button is reachable from every main screen.
 - Only front and back are required.
-- After saving, the form closes and returns to the screen I opened it from. The next card starts empty, with no tags and medium priority.
+- After saving, the form closes and returns to the screen I opened it from. The next card starts empty, with no tag and medium priority.
 
 ### Library
 
 - A list of all cards, with text search and filters for tag, priority and state.
 - I can edit, archive, unarchive or delete any card here.
+- A tag page shows the tree. A tag opens to show its cards, and can be renamed or deleted.
+- Deleting a tag never deletes a card. Its cards and the tags inside it move up one level.
 - This is the only place archived cards appear.
 
 ### Daily goal and streak

@@ -1,12 +1,11 @@
-import type { Card } from "../../shared/cards.ts";
 import type { Progress } from "../../shared/goal.ts";
-import { isFiltering, tagChoices, type CardFilter } from "../filters.ts";
-import { priorities } from "../ui/FilterSheet.tsx";
+import { useTags } from "../api/queries.ts";
+import { isFiltering, shortName, type CardFilter } from "../filters.ts";
+import { priorities } from "../ui/priorities.ts";
 import { Icon } from "../ui/Icon.tsx";
 import { GoalBar } from "./GoalBar.tsx";
 
 interface ReviewBarProps {
-  cards: Card[];
   progress?: Progress;
   filter: CardFilter;
   /** How many cards the filtered review has left. */
@@ -19,13 +18,13 @@ interface ReviewBarProps {
 
 /** The row above the card: the daily goal, or what the review is narrowed to. */
 export function ReviewBar(props: ReviewBarProps) {
-  const { cards, progress, filter, left, run, onOpenFilter, onChangeFilter } = props;
+  const { progress, filter, left, run, onOpenFilter, onChangeFilter } = props;
   const filtering = isFiltering(filter);
   return (
     <div className="-mt-1.5 mb-3 flex h-[38px] flex-none items-center gap-3 text-xs">
       {filtering ? (
         <>
-          <FilterChips cards={cards} filter={filter} onChange={onChangeFilter} />
+          <FilterChips filter={filter} onChange={onChangeFilter} />
           <span className="flex-none text-muted">{left} left</span>
         </>
       ) : progress ? (
@@ -48,21 +47,19 @@ export function ReviewBar(props: ReviewBarProps) {
 }
 
 interface FilterChipsProps {
-  cards: Card[];
   filter: CardFilter;
   onChange: (filter: CardFilter) => void;
 }
 
 /** One chip for each choice, which removes it. */
-function FilterChips({ cards, filter, onChange }: FilterChipsProps) {
+function FilterChips({ filter, onChange }: FilterChipsProps) {
+  const { data: tags = [] } = useTags();
   const chips = [
-    ...tagChoices(cards, filter.tags)
-      .filter(({ tag }) => filter.tags.includes(tag))
-      .map(({ tag, name }) => ({
-        key: `tag ${tag}`,
-        name,
-        without: { ...filter, tags: filter.tags.filter((other) => other !== tag) },
-      })),
+    ...filter.tags.map((tag) => ({
+      key: `tag ${tag}`,
+      name: shortName(tag, tags),
+      without: { ...filter, tags: filter.tags.filter((other) => other !== tag) },
+    })),
     ...priorities
       .filter(({ value }) => filter.priorities.includes(value))
       .map(({ value, name }) => ({

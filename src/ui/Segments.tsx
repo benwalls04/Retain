@@ -1,0 +1,40 @@
+export interface Choice<Value extends string> {
+  value: Value;
+  name: string;
+}
+
+interface SegmentsProps<Value extends string> {
+  /** What is being chosen, for screen readers. */
+  label: string;
+  /** Tells the browser which choices belong together. */
+  group: string;
+  choices: Choice<Value>[];
+  value: Value;
+  onChange: (value: Value) => void;
+}
+
+/** A row of choices, one of which is always chosen. */
+export function Segments<Value extends string>(props: SegmentsProps<Value>) {
+  const { label, group, choices, value: chosen, onChange } = props;
+  return (
+    <fieldset className="flex flex-none rounded-field bg-chip p-1">
+      <legend className="sr-only">{label}</legend>
+      {choices.map(({ value, name }) => (
+        <label
+          key={value}
+          className="relative flex-1 cursor-pointer rounded-[16px] p-3 text-center outline-offset-2 outline-accent has-checked:bg-segment has-checked:font-semibold has-focus-visible:outline-2"
+        >
+          <input
+            type="radio"
+            name={group}
+            value={value}
+            checked={chosen === value}
+            onChange={() => onChange(value)}
+            className="sr-only"
+          />
+          {name}
+        </label>
+      ))}
+    </fieldset>
+  );
+}

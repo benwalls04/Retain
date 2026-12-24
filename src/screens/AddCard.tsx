@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useCreateCard } from "../api/queries.ts";
-import { CardForm, type CardFields } from "../ui/CardForm.tsx";
+import { moveTags, type TagMoves } from "../../shared/tags.ts";
+import { isTagGone, useCreateCard } from "../api/queries.ts";
+import { CardForm, tagGone, type CardFields } from "../ui/CardForm.tsx";
 import { useClose } from "../ui/useClose.ts";
 
-const emptyCard: CardFields = { front: "", back: "", priority: "medium", tags: [], typedTag: "" };
+const emptyCard: CardFields = { front: "", back: "", priority: "medium", tags: [] };
 
 const hasText = (fields: CardFields) => fields.front.trim() !== "" || fields.back.trim() !== "";
 
@@ -40,13 +41,12 @@ export function useNewCard() {
     createCard.reset();
   };
 
-  const save = async (card: CardFields) => {
+  const save = async () => {
     if (saving.current) return;
     saving.current = true;
     setSavedCount(0);
     try {
-      const { typedTag: _, ...newCard } = card;
-      await createCard.mutateAsync(newCard);
+      await createCard.mutateAsync(fields);
       setFields(emptyCard);
       setSavedCount((count) => count + 1);
       closeFormRef.current?.();
@@ -57,6 +57,10 @@ export function useNewCard() {
     }
   };
 
+  /** Keeps an unfinished card's tag right after a tag was renamed or deleted. */
+  const followTags = (moves: TagMoves) =>
+    setFields((card) => ({ ...card, tags: moveTags(card.tags, moves) }));
+
   return {
     fields,
     front,
@@ -64,15 +68,20 @@ export function useNewCard() {
     change,
     open,
     save,
+    followTags,
     saving: createCard.isPending,
-    failed: createCard.isError,
+    problem: !createCard.isError
+      ? null
+      : isTagGone(createCard.error)
+        ? tagGone
+        : "Can’t save. Try again.",
     saved: savedCount > 0,
   };
 }
 
 export function AddCard({ newCard }: { newCard: ReturnType<typeof useNewCard> }) {
   const close = useClose("/");
-  const { fields, front, closeFormRef, change, open, save, saving, failed } = newCard;
+  const { fields, front, closeFormRef, change, open, save, saving, problem } = newCard;
 
   useLayoutEffect(() => {
     open();
@@ -98,7 +107,7 @@ export function AddCard({ newCard }: { newCard: ReturnType<typeof useNewCard> })
       onClose={close}
       saving={saving}
       frontRef={front}
-      message={failed && <span className="text-danger">Can’t save. Try again.</span>}
+      message={problem && <span className="text-danger">{problem}</span>}
     />
   );
 }

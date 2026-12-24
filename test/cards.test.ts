@@ -7,6 +7,7 @@ import {
   loadCards,
   unarchiveCard,
 } from "../src/api/cards.ts";
+import { addTag } from "../src/api/tags.ts";
 import { refusal, callApiSignedIn } from "./helpers.ts";
 
 callApiSignedIn();
@@ -26,16 +27,12 @@ describe("cards", () => {
     expect(await loadCards()).toEqual([card]);
   });
 
-  it("cleans up tags", async () => {
-    const tags = ["cs / databases/indexing", "cs/databases/indexing", "cooking "];
-    const card = await createCard({ front: "a", back: "b", tags });
-    expect(card.tags).toEqual(["cs/databases/indexing", "cooking"]);
-  });
-
   it("edits only the given fields", async () => {
+    await addTag("", "x");
+    await addTag("x", "y");
     const card = await createCard({ front: "a", back: "b", priority: "low", tags: ["x"] });
-    const edited = await editCard(card.id, { back: "c", tags: ["y/z"] });
-    expect(edited).toEqual({ ...card, back: "c", tags: ["y/z"], updatedAt: edited.updatedAt });
+    const edited = await editCard(card.id, { back: "c", tags: ["x/y"] });
+    expect(edited).toEqual({ ...card, back: "c", tags: ["x/y"], updatedAt: edited.updatedAt });
     expect(await loadCards()).toEqual([edited]);
   });
 

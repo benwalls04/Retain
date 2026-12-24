@@ -1,30 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  followTags,
   isSameFilter,
-  isWithinTag,
   matchesFilter,
   matchesSearch,
   noFilter,
-  tagChoices,
+  shortName,
+  toggleTag,
   type CardFilter,
 } from "../../src/filters.ts";
+import { deleteMoves, renameMoves } from "../../shared/tags.ts";
 import { makeCard } from "./helpers.ts";
-
-describe("isWithinTag", () => {
-  it.each([
-    ["cs", "cs", true],
-    ["cs/databases", "cs", true],
-    ["cs/databases/indexing", "cs", true],
-    ["cs/databases/indexing", "cs/databases", true],
-    ["css", "cs", false],
-    ["css/grid", "cs", false],
-    ["cs", "cs/databases", false],
-    ["cs/databases-old", "cs/databases", false],
-    ["school/cs", "cs", false],
-  ])("%s within %s: %s", (tag, chosen, within) => {
-    expect(isWithinTag(tag, chosen)).toBe(within);
-  });
-});
 
 describe("matchesFilter", () => {
   const card = makeCard("a", { tags: ["cs/databases", "work"], priority: "high" });
@@ -66,26 +52,36 @@ it.each([
   expect(matchesSearch(card, search)).toBe(matches);
 });
 
-describe("tagChoices", () => {
-  const cards = [
-    makeCard("a", { tags: ["history/europe", "cs/databases"] }),
-    makeCard("b", { tags: ["travel/europe"], state: "archived" }),
-  ];
+describe("toggleTag", () => {
+  it.each([
+    [[], "cs", ["cs"]],
+    [["cs", "art"], "cs", ["art"]],
+    [["cs/apis", "css", "art"], "cs", ["css", "art", "cs"]],
+    [["cs", "art"], "cs/apis", ["art", "cs/apis"]],
+  ])("with %j, tapping %s leaves %j", (chosen, tag, result) => {
+    expect(toggleTag(chosen, tag)).toEqual(result);
+  });
+});
 
-  it("offers tags and their parents in order, by full path when a last level is shared", () => {
-    expect(tagChoices(cards, [])).toEqual([
-      { tag: "cs", name: "cs" },
-      { tag: "cs/databases", name: "databases" },
-      { tag: "history", name: "history" },
-      { tag: "history/europe", name: "history/europe" },
-      { tag: "travel", name: "travel" },
-      { tag: "travel/europe", name: "travel/europe" },
-    ]);
+describe("followTags", () => {
+  const tags = ["cs", "cs/data", "cs/data/apis", "art"];
+
+  it("follows a renamed tag", () => {
+    const moves = renameMoves(tags, "cs/data", "databases")!;
+    expect(followTags(["cs/data/apis", "art"], moves)).toEqual(["cs/databases/apis", "art"]);
   });
 
-  it("keeps a chosen tag that no card uses", () => {
-    expect(tagChoices([], ["art/film"])).toEqual([{ tag: "art/film", name: "film" }]);
+  it("leaves out a deleted tag instead of widening to its parent", () => {
+    const moves = deleteMoves(tags, "cs/data");
+    expect(followTags(["cs/data", "art"], moves, "cs/data")).toEqual(["art"]);
+    expect(followTags(["cs/data/apis"], moves, "cs/data")).toEqual(["cs/apis"]);
   });
+});
+
+it("names a tag by its last level, or in full when another tag shares it", () => {
+  const tags = ["history", "history/europe", "travel", "travel/europe"];
+  expect(shortName("history", tags)).toBe("history");
+  expect(shortName("travel/europe", tags)).toBe("travel > europe");
 });
 
 describe("isSameFilter", () => {

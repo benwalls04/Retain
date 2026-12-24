@@ -10,7 +10,7 @@ export interface Card {
   front: string;
   back: string;
   priority: Priority;
-  /** Full paths, such as "cs/databases/indexing". */
+  /** The full path of its tag, such as "cs/databases/indexing". Only older cards can have several. */
   tags: string[];
   state: CardState;
   strength: number;
@@ -60,7 +60,8 @@ function parseTags(value: unknown): string[] {
   if (!Array.isArray(value) || !value.every((tag) => typeof tag === "string")) {
     throw new InvalidCard("tags must be a list of text");
   }
-  return [...new Set(value.map(normalizeTag))];
+  if (value.length > 1) throw new InvalidCard("A card has one tag at most");
+  return value.map(normalizeTag);
 }
 
 function parseState(value: unknown): CardState {

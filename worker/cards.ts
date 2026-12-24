@@ -9,6 +9,7 @@ import {
 import { MAX_STRENGTH } from "../shared/review-numbers.ts";
 import { parseReview, type SavedReview } from "../shared/review.ts";
 import { readJson } from "./json.ts";
+import { loadTags } from "./tags.ts";
 
 interface CardRow {
   id: string;
@@ -36,6 +37,13 @@ const toCard = (row: CardRow): Card => ({
   updatedAt: row.updated_at,
 });
 
+/** Whether a card can have these tags. One may be gone since it was chosen on another device. */
+const tagsExist = async (db: D1Database, tags: string[] | undefined): Promise<boolean> => {
+  if (!tags?.length) return true;
+  const known = await loadTags(db);
+  return tags.every((tag) => known.includes(tag));
+};
+
 export const cards = new Hono<{ Bindings: Env }>();
 
 cards.get("/", async (c) => {
@@ -53,6 +61,7 @@ cards.get("/", async (c) => {
 
 cards.post("/", async (c) => {
   const card = parseNewCard(await readJson(c.req));
+  if (!(await tagsExist(c.env.DB, card.tags))) return c.json({ error: "No such tag" }, 409);
   const row = await c.env.DB.prepare(
     `INSERT INTO cards (id, front, back, priority, tags, created_at, updated_at)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6) RETURNING *`,
@@ -71,6 +80,7 @@ cards.post("/", async (c) => {
 
 cards.patch("/:id", async (c) => {
   const { tags, ...changes } = parseCardChanges(await readJson(c.req));
+  if (!(await tagsExist(c.env.DB, tags))) return c.json({ error: "No such tag" }, 409);
   const columns: Record<string, string | number> = { ...changes, updated_at: Date.now() };
   if (tags) columns.tags = JSON.stringify(tags);
   // Column names come from parseCardChanges, never from the request.

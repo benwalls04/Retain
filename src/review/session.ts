@@ -113,6 +113,15 @@ export class ReviewSession {
     }
   }
 
+  /** Follows a renamed or deleted tag, without starting over unless nothing is left to filter by. */
+  updateFilter(change: (filter: CardFilter) => CardFilter): void {
+    const { filter } = this.#state;
+    if (!isFiltering(filter)) return;
+    const changed = change(filter);
+    if (isFiltering(changed)) this.#update({ filter: changed });
+    else this.applyFilter(changed);
+  }
+
   /** Takes freshly loaded progress. */
   setProgress(progress: DayProgress): void {
     const known = this.#saved?.day === progress.day ? this.#saved : null;

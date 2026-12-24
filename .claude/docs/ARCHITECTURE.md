@@ -74,9 +74,10 @@ One Cloudflare Worker serves the app's static files and a small API under `/api`
 
 ### Tags are paths on the card
 
-- **Chosen:** each card stores its full tag paths, such as `cs/databases/indexing`. Filtering by `cs` matches `cs` and everything starting with `cs/`. The tag list is whatever the cards use.
-- **Why:** simple. Renaming a tag updates each card that has it, which is easy at this size.
-- **Rejected:** a separate tag table with parent links.
+- **Chosen:** each card stores its tag's full path, such as `cs/databases/indexing`. A small `tags` table lists the path of every tag, so a tag can exist without cards. Filtering by `cs` matches `cs` and everything starting with `cs/`.
+- **Why:** simple. Renaming or deleting a tag updates its cards and the table in one transaction, which is easy at this size.
+- **One tag per card:** the API refuses more. The card's column is still a list, from when a card could have several, so no card had to be rewritten and an older card with several keeps them until the user chooses one.
+- **Rejected:** a tag table with parent links.
 
 ### Sign-in
 

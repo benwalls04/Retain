@@ -1,9 +1,9 @@
 import type { KeyboardEvent, ReactNode, Ref, SubmitEvent } from "react";
 import type { Priority } from "../../shared/cards.ts";
-import { useCards } from "../api/queries.ts";
-import { finishTags } from "../tags.ts";
 import { Column } from "./Column.tsx";
 import { Icon } from "./Icon.tsx";
+import { priorities } from "./priorities.ts";
+import { Segments } from "./Segments.tsx";
 import { TagField } from "./TagField.tsx";
 
 /** What the form holds while the user edits a card. */
@@ -11,55 +11,39 @@ export interface CardFields {
   front: string;
   back: string;
   priority: Priority;
+  /** One tag or none, except that an older card can have several. */
   tags: string[];
-  /** Text in the tag field that narrows the list of tags. Saving adds it only if it is a tag. */
-  typedTag: string;
 }
 
-const priorities: { value: Priority; name: string }[] = [
-  { value: "low", name: "Low" },
-  { value: "medium", name: "Medium" },
-  { value: "high", name: "High" },
-];
+/** Shown when a save is refused because the tag was renamed or deleted elsewhere. */
+export const tagGone = "That tag has changed. Choose it again.";
 
 interface CardFormProps {
   title: string;
   fields: CardFields;
   onChange: (fields: CardFields) => void;
-  /** Called only when front and back are filled in, with a tag typed in full already added. */
-  onSave: (fields: CardFields) => void;
+  /** Called only when front and back are filled in. */
+  onSave: () => void;
   onClose: () => void;
   saving: boolean;
   /** Shown between the close and save buttons. */
   message?: ReactNode;
   frontRef?: Ref<HTMLTextAreaElement>;
-  /** Shown below the priority. `finish` gives the fields as `onSave` would get them. */
-  children?: (form: { canSave: boolean; finish: () => CardFields }) => ReactNode;
+  /** Shown below the priority. */
+  children?: (form: { canSave: boolean }) => ReactNode;
 }
 
 /** The whole screen for adding or editing a card. */
 export function CardForm(props: CardFormProps) {
   const { title, fields, onChange, onSave, onClose, saving, message, frontRef, children } = props;
-  const cards = useCards();
-  const known = (cards.data ?? []).flatMap((card) => card.tags);
-  // Saving waits for the cards to load, because tags take the spelling of the tags on them. When
-  // they can't load, only typed text still waits, because it may or may not be a tag.
-  const tagsReady = cards.data !== undefined || (cards.isError && fields.typedTag.trim() === "");
-  const canSave =
-    !saving && tagsReady && fields.front.trim() !== "" && fields.back.trim() !== "";
+  const canSave = !saving && fields.front.trim() !== "" && fields.back.trim() !== "";
 
   const change = (changes: Partial<CardFields>) => {
     if (!saving) onChange({ ...fields, ...changes });
   };
 
-  const finish = (): CardFields => ({
-    ...fields,
-    tags: finishTags(fields.tags, fields.typedTag, known),
-    typedTag: "",
-  });
-
   const save = () => {
-    if (canSave) onSave(finish());
+    if (canSave) onSave();
   };
 
   const submit = (event: SubmitEvent) => {
@@ -102,8 +86,7 @@ export function CardForm(props: CardFormProps) {
             Save
           </button>
         </div>
-        {/* The extra space lets the tag list scroll up, clear of the phone's keyboard. */}
-        <main className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-6 pt-2 pb-6 pointer-coarse:has-data-tag-list:pb-[50dvh]">
+        <main className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-6 pt-2 pb-6">
           <textarea
             ref={frontRef}
             aria-label="Front"
@@ -119,35 +102,15 @@ export function CardForm(props: CardFormProps) {
             onChange={(event) => change({ back: event.target.value })}
             className="field h-[150px] flex-none resize-none text-lg"
           />
-          <TagField
-            tags={fields.tags}
-            typed={fields.typedTag}
-            known={known}
-            loaded={cards.data !== undefined}
-            failed={cards.data === undefined && cards.isError}
-            saving={saving}
-            onChange={change}
+          <TagField tags={fields.tags} onChange={(tags) => change({ tags })} saving={saving} />
+          <Segments
+            label="Priority"
+            group="priority"
+            choices={priorities}
+            value={fields.priority}
+            onChange={(priority) => change({ priority })}
           />
-          <fieldset className="flex flex-none rounded-field bg-chip p-1">
-            <legend className="sr-only">Priority</legend>
-            {priorities.map(({ value, name }) => (
-              <label
-                key={value}
-                className="relative flex-1 cursor-pointer rounded-[16px] p-3 text-center outline-offset-2 outline-accent has-checked:bg-segment has-checked:font-semibold has-focus-visible:outline-2"
-              >
-                <input
-                  type="radio"
-                  name="priority"
-                  value={value}
-                  checked={fields.priority === value}
-                  onChange={() => change({ priority: value })}
-                  className="sr-only"
-                />
-                {name}
-              </label>
-            ))}
-          </fieldset>
-          {children?.({ canSave, finish })}
+          {children?.({ canSave })}
         </main>
       </form>
     </Column>

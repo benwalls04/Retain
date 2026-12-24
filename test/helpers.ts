@@ -10,10 +10,11 @@ export const signIn = (body: unknown = { password: "test-password" }, bindings: 
     { ...env, ...bindings },
   );
 
-/** Before each test, removes every card and sends the app's own fetch calls to the Worker, signed in. */
+/** Before each test, removes every card and tag, and sends the app's own fetch calls to the Worker, signed in. */
 export const callApiSignedIn = () =>
   beforeEach(async () => {
     await env.DB.exec("DELETE FROM cards");
+    await env.DB.exec("DELETE FROM tags");
     const cookie = (await signIn()).headers.get("set-cookie")!.split(";")[0]!;
     vi.stubGlobal("fetch", (path: string, init: RequestInit) =>
       app.request(path, { ...init, headers: { ...(init.headers as object), cookie } }, env),

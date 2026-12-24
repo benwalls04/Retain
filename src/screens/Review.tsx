@@ -75,7 +75,6 @@ function ReviewStream({ edit }: { edit: ReviewEdit }) {
     <>
       {cards.length > 0 && (
         <ReviewBar
-          cards={cards}
           progress={progress}
           filter={filter}
           left={state.left}
@@ -130,7 +129,6 @@ function ReviewStream({ edit }: { edit: ReviewEdit }) {
       )}
       {choices && (
         <FilterSheet
-          cards={cards}
           filter={choices}
           onChange={setChoices}
           onClose={() => closeSheet(choices, false)}

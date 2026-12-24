@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { Card, CardChanges } from "../../shared/cards.ts";
-import { useDeleteCard, useEditCard } from "../api/queries.ts";
-import { CardForm, type CardFields } from "./CardForm.tsx";
+import { isTagGone, useDeleteCard, useEditCard } from "../api/queries.ts";
+import { CardForm, tagGone, type CardFields } from "./CardForm.tsx";
 import { Sheet } from "./Sheet.tsx";
 
 /** What happened to the card. */
@@ -19,7 +19,6 @@ const toFields = ({ front, back, priority, tags }: Card): CardFields => ({
   back,
   priority,
   tags,
-  typedTag: "",
 });
 
 interface EditCardProps {
@@ -80,18 +79,18 @@ export function EditCard({ card, draft, onDraft, onClose, onDone }: EditCardProp
     };
   };
 
-  const save = (finished: CardFields) => {
+  const save = () => {
     if (busy.current) return;
-    const changes = changesTo(finished);
+    const changes = changesTo(fields);
     if (Object.keys(changes).length === 0) onClose();
     else edit(changes, "saved");
   };
 
   const archived = original.state === "archived";
-  const toggleArchived = (finished: CardFields) => {
+  const toggleArchived = () => {
     if (busy.current) return;
     const state = archived ? "active" : "archived";
-    edit({ ...changesTo(finished), state }, archived ? "unarchived" : "archived");
+    edit({ ...changesTo(fields), state }, archived ? "unarchived" : "archived");
   };
 
   const remove = () => {
@@ -108,15 +107,21 @@ export function EditCard({ card, draft, onDraft, onClose, onDone }: EditCardProp
         onSave={save}
         onClose={onClose}
         saving={saving}
-        message={failed && <span className="text-danger">{problems[failed]}</span>}
+        message={
+          failed && (
+            <span className="text-danger">
+              {failed !== "deleted" && isTagGone(editCard.error) ? tagGone : problems[failed]}
+            </span>
+          )
+        }
       >
-        {({ canSave, finish }) => (
+        {({ canSave }) => (
           <div className="flex flex-none justify-between py-2">
             <button
               type="button"
               aria-disabled={!canSave}
               className="h-11 cursor-pointer px-2 text-muted aria-disabled:cursor-default aria-disabled:opacity-60"
-              onClick={() => canSave && toggleArchived(finish())}
+              onClick={() => canSave && toggleArchived()}
             >
               {archived ? "Unarchive" : "Archive"}
             </button>

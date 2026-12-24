@@ -1,5 +1,8 @@
 import { Navigate, Route, Routes } from "react-router";
-import { useSession } from "./api/queries.ts";
+import type { TagMoves } from "../shared/tags.ts";
+import { useSession, type TagChange } from "./api/queries.ts";
+import { followTags } from "./filters.ts";
+import { useReviewSession } from "./review/ReviewProvider.tsx";
 import { AddCard, useNewCard } from "./screens/AddCard.tsx";
 import { EditCardScreen } from "./screens/EditCardScreen.tsx";
 import { Library, useLibraryView } from "./screens/Library.tsx";
@@ -15,6 +18,18 @@ export function App() {
   const newCard = useNewCard();
   const libraryView = useLibraryView();
   const reviewEdit = useReviewEdit();
+  const reviewSession = useReviewSession();
+
+  /** What was chosen before a tag was renamed or deleted moves along with it. */
+  const followTag = (moves: TagMoves, { tag, name }: TagChange) => {
+    const deleted = name === undefined ? tag : undefined;
+    libraryView.follow(moves, deleted);
+    newCard.followTags(moves);
+    reviewSession.updateFilter((filter) => ({
+      ...filter,
+      tags: followTags(filter.tags, moves, deleted),
+    }));
+  };
 
   if (session.data === undefined) {
     // Counts rather than isError, which is false again while a retry runs.
@@ -41,7 +56,7 @@ export function App() {
     <Routes>
       <Route element={<Layout saved={newCard.saved} />}>
         <Route index element={<Review edit={reviewEdit} />} />
-        <Route path="library" element={<Library view={libraryView} />} />
+        <Route path="library" element={<Library view={libraryView} onTagMoved={followTag} />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

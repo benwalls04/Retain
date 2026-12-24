@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-query";
 import type { Card, CardChanges, CardState } from "../../shared/cards.ts";
 import type { GoalChange, Progress } from "../../shared/goal.ts";
+import { moveTags, withParents, type TagMoves } from "../../shared/tags.ts";
 import type { Review } from "../../shared/review.ts";
 import {
   archiveCard,
@@ -23,9 +24,11 @@ import {
 import { ApiError, isSignedOut } from "./client.ts";
 import { changeGoal, loadProgress } from "./goal.ts";
 import { checkSession } from "./session.ts";
+import { addTag, deleteTag, loadTags, renameTag } from "./tags.ts";
 
 export const sessionKey = ["session"];
 const cardsKey = ["cards"];
+const tagsKey = ["tags"];
 const progressKey = ["progress"];
 const goalKey = ["goal"];
 
@@ -82,6 +85,9 @@ function useCardMutation<Input, Output>(
       updateLoadedCards(queryClient, id, card);
       void queryClient.invalidateQueries({ queryKey: cardsKey });
     },
+    onError: (error) => {
+      if (isTagGone(error)) void queryClient.invalidateQueries({ queryKey: tagsKey });
+    },
   });
 }
 
@@ -106,6 +112,59 @@ const deleteOrGone = (id: string) =>
   });
 
 export const useDeleteCard = () => useCardMutation(deleteOrGone, (_, id) => ({ id }));
+
+/** Every tag, in the order of the tree. */
+export const useTags = () => useQuery({ queryKey: tagsKey, queryFn: loadTags });
+
+export function useAddTag() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ parent, name }: { parent: string; name: string }) => addTag(parent, name),
+    onSuccess: (tag) => {
+      queryClient.setQueryData<string[]>(tagsKey, (tags) => tags && withParents([...tags, tag]));
+      void queryClient.invalidateQueries({ queryKey: tagsKey });
+    },
+    // The tag it goes into may be gone.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: tagsKey });
+    },
+  });
+}
+
+/** A new name for a tag, or its deletion when there is none. */
+export interface TagChange {
+  tag: string;
+  name?: string;
+}
+
+/** Renames or deletes a tag. `onMoved` is called even if the user has left the screen by then. */
+export function useChangeTag(onMoved: (moves: TagMoves, change: TagChange) => void) {
+  const queryClient = useQueryClient();
+  const reload = () => {
+    void queryClient.invalidateQueries({ queryKey: tagsKey });
+    void queryClient.invalidateQueries({ queryKey: cardsKey });
+  };
+  return useMutation({
+    mutationFn: ({ tag, name }: TagChange) =>
+      name === undefined ? deleteTag(tag) : renameTag(tag, name),
+    onSuccess: (moves, change) => {
+      queryClient.setQueryData<string[]>(
+        tagsKey,
+        (tags) => tags && withParents(moveTags(tags, moves)),
+      );
+      queryClient.setQueriesData<Card[]>({ queryKey: cardsKey }, (cards) =>
+        cards?.map((card) => ({ ...card, tags: moveTags(card.tags, moves) })),
+      );
+      onMoved(moves, change);
+      reload();
+    },
+    // The change may have been saved even though the answer was lost.
+    onError: reload,
+  });
+}
+
+/** Whether a card was refused because its tag was renamed or deleted since. */
+export const isTagGone = (error: unknown) => error instanceof ApiError && error.status === 409;
 
 /** Puts a saved change into a day's loaded progress. */
 async function updateProgress(queryClient: QueryClient, day: string, changes: Partial<Progress>) {

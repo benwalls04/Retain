@@ -1,0 +1,292 @@
+import { Fragment, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { Link } from "react-router";
+import type { Card } from "../../shared/cards.ts";
+import {
+  cleanName,
+  deleteMoves,
+  depthOf,
+  lastLevel,
+  MAX_LEVELS,
+  parentOf,
+  showPath,
+} from "../../shared/tags.ts";
+import { ApiError } from "../api/client.ts";
+import type { useChangeTag } from "../api/queries.ts";
+import { Icon } from "../ui/Icon.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
+import { NameRow, TreeRow } from "../ui/TagTree.tsx";
+import { useNewTag } from "../ui/useNewTag.tsx";
+
+interface TagPageProps {
+  cards: Card[];
+  tags: string[];
+  changeTag: ReturnType<typeof useChangeTag>;
+  /** The tags whose cards show, with "" for "All cards". */
+  expanded: string[];
+  setExpanded: (tags: string[]) => void;
+  scrollRef: RefObject<number>;
+}
+
+/** The Tags side of the Library, for looking through, renaming and deleting tags. */
+export function TagPage(props: TagPageProps) {
+  const { cards, tags, changeTag, expanded, setExpanded, scrollRef } = props;
+  const scroller = useRef<HTMLDivElement>(null);
+  const [renaming, setRenaming] = useState<{ tag: string; name: string } | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [added, setAdded] = useState<string | null>(null);
+  const newTag = useNewTag(setAdded);
+
+  useLayoutEffect(() => {
+    scroller.current!.scrollTop = scrollRef.current;
+  }, [scrollRef]);
+
+  // A refused name shows under its box, and any other failure above the tree.
+  const nameTaken = changeTag.error instanceof ApiError && changeTag.error.status === 409;
+  const problem =
+    changeTag.isError &&
+    !nameTaken &&
+    `Can’t ${changeTag.variables.name === undefined ? "delete" : "rename"} this tag. Try again.`;
+
+  const edit = (tag: string) => {
+    if (changeTag.isPending) return;
+    changeTag.reset();
+    newTag.close();
+    setRenaming({ tag, name: lastLevel(tag) });
+  };
+
+  const add = (parent: string) => {
+    setRenaming(null);
+    newTag.toggle(parent);
+  };
+
+  const rename = () => {
+    if (!renaming || changeTag.isPending) return;
+    const { tag, name } = renaming;
+    if (cleanName(name) === "") return;
+    if (cleanName(name) === lastLevel(tag)) {
+      setRenaming(null);
+      return;
+    }
+    changeTag.mutate({ tag, name }, { onSuccess: () => setRenaming(null) });
+  };
+
+  const remove = (tag: string) => {
+    setDeleting(null);
+    if (changeTag.isPending) return;
+    changeTag.mutate({ tag }, { onSuccess: () => setRenaming(null) });
+  };
+
+  const toggle = (tag: string) =>
+    setExpanded(
+      expanded.includes(tag) ? expanded.filter((other) => other !== tag) : [...expanded, tag],
+    );
+
+  const typing = renaming !== null || newTag.parent !== null;
+
+  return (
+    <>
+      {problem && (
+        <p role="alert" className="flex-none pb-2 text-center text-sm text-danger">
+          {problem}
+        </p>
+      )}
+      <div
+        ref={scroller}
+        className={`-mx-6 min-h-0 flex-1 overflow-y-auto px-6 pb-6 ${typing ? "pointer-coarse:pb-[60dvh]" : ""}`}
+        onScroll={(event) => {
+          scrollRef.current = event.currentTarget.scrollTop;
+        }}
+      >
+        <ul aria-label="Tags">
+          {["", ...tags].map((tag) => {
+            const own = cardsOn(cards, tag);
+            const open = own.length > 0 && expanded.includes(tag);
+            const depth = depthOf(tag);
+            return (
+              <Fragment key={tag}>
+                {renaming?.tag === tag ? (
+                  <>
+                    <NameRow
+                      depth={depth}
+                      label="Tag name"
+                      name={renaming.name}
+                      onChange={(name) => {
+                        if (!changeTag.isPending) setRenaming({ tag, name });
+                      }}
+                      onSubmit={rename}
+                      onCancel={() => setRenaming(null)}
+                      action="Save"
+                      problem={nameTaken ? "There is already a tag with this name here" : null}
+                    >
+                      <button
+                        type="button"
+                        aria-label={`Delete ${showPath(tag)}`}
+                        className="grid size-11 flex-none cursor-pointer place-items-center text-danger"
+                        onClick={() => setDeleting(tag)}
+                      >
+                        <Icon name="bin" />
+                      </button>
+                    </NameRow>
+                    {depth < MAX_LEVELS && (
+                      <TreeRow depth={depth + 1}>
+                        <button
+                          type="button"
+                          className="flex min-h-[46px] cursor-pointer items-center gap-2.5 font-semibold text-accent"
+                          onClick={() => add(tag)}
+                        >
+                          <Icon name="plus" />
+                          Add a tag inside
+                        </button>
+                      </TreeRow>
+                    )}
+                  </>
+                ) : (
+                  <TreeRow depth={depth} reveal={tag === added}>
+                    <TagName tag={tag} open={open} onToggle={own.length > 0 && (() => toggle(tag))} />
+                    {tag === "" ? (
+                      <button
+                        type="button"
+                        aria-label="Add a tag"
+                        className="grid size-11 flex-none cursor-pointer place-items-center text-accent"
+                        onClick={() => add("")}
+                      >
+                        <Icon name="plus" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={`Edit ${showPath(tag)}`}
+                        className="grid size-11 flex-none cursor-pointer place-items-center text-muted"
+                        onClick={() => edit(tag)}
+                      >
+                        <Icon name="edit" />
+                      </button>
+                    )}
+                  </TreeRow>
+                )}
+                {newTag.rowUnder(tag)}
+                {open &&
+                  own.map((card) => (
+                    <TreeRow key={card.id} depth={depth}>
+                      <Link
+                        to={`/library/${encodeURIComponent(card.id)}`}
+                        className="flex min-h-11 flex-1 items-center py-1 pr-2 pl-8 text-xs wrap-anywhere text-muted"
+                      >
+                        <span>
+                          {card.front}
+                          {card.state === "archived" && " · Archived"}
+                        </span>
+                      </Link>
+                    </TreeRow>
+                  ))}
+              </Fragment>
+            );
+          })}
+        </ul>
+        {deleting !== null && (
+          <DeleteSheet
+            tag={deleting}
+            cards={cards}
+            tags={tags}
+            onDelete={() => remove(deleting)}
+            onClose={() => setDeleting(null)}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
+/** The cards directly on a tag, or without one for "", newest first and archived ones last. */
+function cardsOn(cards: Card[], tag: string): Card[] {
+  const own = cards
+    .filter((card) => (tag === "" ? card.tags.length === 0 : card.tags.includes(tag)))
+    .reverse();
+  return [
+    ...own.filter(({ state }) => state !== "archived"),
+    ...own.filter(({ state }) => state === "archived"),
+  ];
+}
+
+interface TagNameProps {
+  tag: string;
+  open: boolean;
+  /** Shows or hides the tag's cards. False when it has none. */
+  onToggle: (() => void) | false;
+}
+
+function TagName({ tag, open, onToggle }: TagNameProps) {
+  const name = tag === "" ? "All cards" : lastLevel(tag);
+  const className = `flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 text-left wrap-anywhere ${tag === "" ? "font-semibold" : ""}`;
+  if (!onToggle) {
+    return (
+      <span className={className}>
+        <span className="w-[22px] flex-none" />
+        {name}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-label={showPath(tag)}
+      aria-expanded={open}
+      className={`${className} cursor-pointer`}
+      onClick={onToggle}
+    >
+      <span className="grid w-[22px] flex-none place-items-center text-muted">
+        <Icon name="go" className={`size-5 ${open ? "rotate-90" : ""}`} />
+      </span>
+      {name}
+    </button>
+  );
+}
+
+const count = (number: number, word: string) => `${number} ${word}${number === 1 ? "" : "s"}`;
+
+interface DeleteSheetProps {
+  tag: string;
+  cards: Card[];
+  tags: string[];
+  onDelete: () => void;
+  onClose: () => void;
+}
+
+function DeleteSheet({ tag, cards, tags, onDelete, onClose }: DeleteSheetProps) {
+  const own = cardsOn(cards, tag).length;
+  const children = tags.filter((other) => parentOf(other) === tag);
+  const parent = parentOf(tag);
+  const moved = new Map(deleteMoves(tags, tag));
+  const staying = tags.filter((other) => !moved.has(other));
+  const combined = children.filter((child) => staying.includes(moved.get(child)!)).map(lastLevel);
+  const inside = [own > 0 && count(own, "card"), children.length > 0 && count(children.length, "tag")]
+    .filter(Boolean)
+    .join(" and ");
+  const question = `Delete “${lastLevel(tag)}”?`;
+
+  return (
+    <Sheet label={question} onClose={onClose}>
+      <h2 className="text-xl font-semibold wrap-anywhere">{question}</h2>
+      <div className="mt-1 mb-6 min-h-0 overflow-y-auto wrap-anywhere text-muted">
+        <p>
+          {inside === ""
+            ? "There is nothing inside it."
+            : `${inside} inside it ${own + children.length === 1 ? "moves" : "move"} up to ${showPath(parent)}. No cards are deleted.`}
+        </p>
+        {combined.length > 0 && (
+          <p className="mt-2">
+            {combined.map((name) => `“${name}”`).join(", ")}{" "}
+            {combined.length === 1 ? "combines with the tag" : "combine with the tags"} already
+            there. You can’t undo this.
+          </p>
+        )}
+      </div>
+      <button type="button" className="btn bg-danger text-on-danger" onClick={onDelete}>
+        Delete tag
+      </button>
+      <button type="button" className="btn mt-3 bg-chip text-ink" onClick={onClose}>
+        Cancel
+      </button>
+    </Sheet>
+  );
+}

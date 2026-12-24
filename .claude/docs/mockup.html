@@ -59,6 +59,11 @@ zoom:.71;width:390px;height:844px;border-radius:52px;background:var(--p);color:v
 .hm{position:absolute;bottom:8px;left:50%;margin-left:-68px;width:136px;height:5px;border-radius:5px;background:currentColor}
 @media(prefers-reduced-motion:reduce){.flip{transition:none}}
 .add svg{width:28px;height:28px}
+.r{position:relative;display:flex;align-items:center;gap:10px;min-height:46px;flex:none;padding-left:calc(12px + var(--n)*24px)}.r>span:nth-child(2){flex:1}.r .ic{margin-left:auto}.y{color:var(--a)}.r b{font-weight:600}
+.r::before{content:"";position:absolute;left:23px;top:0;bottom:0;width:calc(var(--n)*24px - 1px);background:repeating-linear-gradient(90deg,var(--l) 0 1px,transparent 1px 24px)}
+.tk{width:22px;height:22px;border-radius:7px;border:1.7px solid var(--s);display:grid;place-items:center;flex:none}.tk.on{background:var(--a);border-color:var(--a);color:var(--at)}.tk.pt{background:var(--k);border-color:var(--a);color:var(--a)}.ph .tk svg{width:16px;height:16px;stroke-width:2.6}
+.ar{width:22px;flex:none;color:var(--s)}.ph .ar svg{width:20px;height:20px}.ar.dn svg{transform:rotate(90deg)}.r.cd{font-size:15px;color:var(--s);min-height:44px;padding-left:calc(44px + var(--n)*24px)}
+.r.gap{gap:8px}.r.gap .ic{flex:none!important}.nm{flex:1;background:var(--c);border-radius:14px;height:44px;padding:9px 14px;outline:2px solid var(--a);outline-offset:-2px}
 .long{position:absolute;inset:60px 28px 92px;overflow-y:auto;text-align:left;text-wrap:pretty;font-size:19px;line-height:1.5;padding-bottom:28px;-webkit-mask:linear-gradient(#000 calc(100% - 44px),#0000);mask:linear-gradient(#000 calc(100% - 44px),#0000)}
 section .long p{margin:0 0 14px;color:var(--t)}
 .del{color:var(--d)}.btn.no{background:var(--d);color:var(--dt)}.btn.alt{background:var(--k);color:var(--t);margin-top:12px}
@@ -67,34 +72,42 @@ section .long p{margin:0 0 14px;color:var(--t)}
 <div id="bar"><div class="in"><div id="modes"><button id="light" aria-pressed="true">Light</button><button id="dark" aria-pressed="false">Dark</button></div></div></div>
 <main id="out"></main>
 <script>{
-const P={edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',filter:'<path d="M4 7h16M7 12h10M10 17h4"/>',plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',find:'<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>'};
+const P={edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',filter:'<path d="M4 7h16M7 12h10M10 17h4"/>',plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',go:'<path d="M9 6l6 6-6 6"/>',bin:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',ok:'<path d="M5 12l5 5 9-10"/>',find:'<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>'};
 const i=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`,ic=(n,c='')=>`<span class="ic ${c}">${i(n)}</span>`;
 const nav=on=>`<div class="nav x">${['Review','Library','Settings'].map(n=>n===on?`<b>${n}</b>`:`<span>${n}</span>`).join('')}<span class="add">${i('plus')}</span></div>`;
 const goal=n=>`<div class="goal x"><div class="pg"><i style="width:${n*5}%"></i></div><span class="m">${n}/20</span>${ic('filter')}</div>`;
 const short="Reading the table itself. The index already holds every column the query needs.";
 const review=(head,back,q="What does a covering index let a query skip?",a=short)=>`${nav('Review')}<div class="main ${back?'back':''}">${head}<div class="box"><div class="flip" role="button" tabindex="0" aria-label="Flip card"><div class="face">${q}</div><div class="face">${a}<div class="rate"><div>Forgot</div><div class="y">Got it</div></div></div></div>${ic('edit')}</div></div>`;
 const seg='<div class="seg"><div>Low</div><div class="on">Medium</div><div>High</div></div>';
-const form=(f,b,tag,extra,list='')=>`<div class="nav x sb"><span class="ic" style="margin:0 0 0 -10px">${i('x')}</span><span class="chip on" style="font-weight:600;padding:10px 22px">Save</span></div><div class="main"><div class="fld ta">${f}</div><div class="fld ta">${b}</div><div class="fld x"><span class="chip">${tag}</span><span class="m">Add tag</span><span class="ic" style="margin:-8px -10px -8px auto">${i('plus')}</span></div>${list}${seg}${extra}</div>`;
-const cards=[['What does a covering index let a query skip?','indexing'],['Why does bread go stale faster in the fridge?','cooking'],['What is the sunk cost fallacy?','biases'],['What does idempotent mean for an API call?','apis'],['Which treaty ended the Thirty Years’ War?','europe'],['What does the p-value measure?','statistics'],['How does compound interest grow?','finance']];
-const library=nav('Library')+`<div class="main"><div class="x" style="margin-bottom:8px"><div class="fld x m" style="flex:1;margin:0;padding:14px 18px">${i('find')}Search</div>${ic('filter')}</div><div style="overflow:hidden">${cards.map(c=>`<div class="li">${c[0]}<div>${c[1]}</div></div>`).join('')}</div></div>`;
+const top3=(h,b)=>`<div class="nav x sb"><span class="ic" style="margin:0 0 0 -10px">${i('x')}</span>${h?`<b>${h}</b>`:''}<span class="chip on" style="font-weight:600;padding:10px 22px">${b}</span></div>`;
+const form=(f,b,tag,extra)=>`${top3('','Save')}<div class="main"><div class="fld ta">${f}</div><div class="fld ta">${b}</div><div class="fld x sb" style="padding:9px 8px 9px 20px">${tag||'<span class="m">Choose tag</span>'}<span class="ic m">${i(tag?'x':'go')}</span></div>${seg}${extra}</div>`;
+const row=(d,a,z='',c='')=>`<div class="r ${c}" style="--n:${d}">${a}${z}</div>`,tick=(n,k='')=>`<span class="tk ${k}">${k?i('ok'):''}</span>${d0(n)}`,d0=n=>n==='All cards'?`<b>${n}</b>`:`<span>${n}</span>`;
+const T=[[0,'All cards'],[1,'cooking'],[1,'cs'],[2,'apis'],[2,'databases'],[3,'indexing'],[1,'geography'],[2,'us capitals'],[1,'history'],[2,'europe']];
+const add=`<span class="ic y">${i('plus')}</span>`,pen=`<span class="ic m">${i('edit')}</span>`,arrow=(o='')=>`<span class="ar ${o}">${o==='no'?'':i('go')}</span>`;
+const choose=top3('Choose tag','Done')+`<div class="main"><div class="fld x m" style="padding:14px 18px;margin-bottom:10px">${i('find')}Search tags</div>${T.map(([d,n])=>row(d,tick(n,{'All cards':'pt',geography:'pt','us capitals':'on'}[n]),add)).join('')}</div>`;
+const sides=n=>`<div class="seg" style="flex:none;margin-bottom:12px">${['Cards','Tags'].map(x=>`<div class="${x===n?'on':''}">${x}</div>`).join('')}</div>`;
+const own=['All cards','cooking','apis','databases','indexing','us capitals','europe'];
+const tagPage=edit=>nav('Library')+`<div class="main">${sides('Tags')}${T.map(([d,n])=>edit&&n==='databases'?row(2,`<span class="nm">databases</span><span class="ic del">${i('bin')}</span><span class="chip on" style="font-weight:600;padding:10px 16px">Save</span>`,'','gap')+row(3,`<b class="y x" style="gap:10px">${i('plus')}Add a tag inside</b>`):row(d,arrow(!own.includes(n)?'no':n==='indexing'?'dn':'')+d0(n),n==='All cards'?add:pen)+(n==='indexing'?['What does a covering index let a query skip?','What is a hash index good for? · Archived'].map(c=>row(3,c,'','cd')).join(''):'')).join('')}</div>`;
+const cards=[['What does a covering index let a query skip?','cs > databases > indexing'],['Why does bread go stale faster in the fridge?','cooking'],['What is the sunk cost fallacy?','psychology > biases'],['What does idempotent mean for an API call?','cs > apis'],['Which treaty ended the Thirty Years’ War?','history > europe'],['What does the p-value measure?','No tag'],['How does compound interest grow?','finance']];
+const library=nav('Library')+`<div class="main">${sides('Cards')}<div class="x" style="margin-bottom:8px"><div class="fld x m" style="flex:1;margin:0;padding:14px 18px">${i('find')}Search</div>${ic('filter')}</div><div style="overflow:hidden">${cards.map(c=>`<div class="li">${c[0]}<div>${c[1]}</div></div>`).join('')}</div></div>`;
 const chips=(a,on)=>`<div class="g">${a.map(t=>`<span class="chip ${on.includes(t)?'on':''}">${t}</span>`).join('')}</div>`;
 const long='<div class="long"><p>Each transaction sees a snapshot of the database from the moment it started, so readers and writers rarely block each other.</p><p>Updating a row writes a new version and keeps the old one. Every version records which transaction created it and which one replaced it.</p><p>A read picks the newest version that was committed before its snapshot.</p><p>Old versions pile up, so a background job removes the ones that no running transaction can still see. In Postgres that job is called vacuum.</p><p>A long transaction holds back that cleanup, which is why tables can bloat while one stays open.</p></div>';
-const editing=form('What does a covering index let a query skip?',short,'indexing ×','<div class="x sb m" style="padding:22px 8px"><span>Archive</span><span class="del">Delete</span></div>');
-const some=a=>`<div style="display:flex;flex-wrap:wrap;gap:9px;margin-bottom:14px">${a.map(t=>`<span class="chip ${t==='Top level'?'on':''}">${t}</span>`).join('')}</div>`,all=['cs','cs > apis','cs > databases','history','history > europe','statistics'];
-const newTag=`<div class="nav x sb"><span class="ic" style="margin:0 0 0 -10px">${i('x')}</span><b>New tag</b><span class="chip on" style="font-weight:600;padding:10px 22px">Add</span></div><div class="main"><div style="font-size:24px;font-weight:500;margin-bottom:14px">geography > us capitals</div><div class="fld">geography</div><div class="fld" style="margin-left:20px">us capitals</div><div class="x" style="color:var(--a);font-weight:600;height:44px;margin-bottom:14px">Add level</div><span class="m" style="margin-bottom:10px">Inside</span>${some(['Top level',...all])}</div>`;
+const editing=form('What does a covering index let a query skip?',short,'cs > databases > indexing','<div class="x sb m" style="padding:22px 8px"><span>Archive</span><span class="del">Delete</span></div>');
 const G=[
 ['Review','The front and back never show together, and the ratings are on the back of the card. Reaching the goal shows its own card once. Tap it here to continue.',[
 ['Front',review(goal(12))],['Back',review(goal(12),1)],['Goal reached',nav('Review')+`<div class="main">${goal(20)}<div class="box"><div class="won" role="button" tabindex="0">Goal reached<span>7 day streak</span><span class="go">Swipe to continue</span></div></div></div>`],
 ['No cards left',nav('Review')+`<div class="main">${goal(20)}<div class="mid">No cards left today<div class="btn">Go again</div></div></div>`]]],
 ['Everything else','Archive and Delete moved from the card into the edit screen.',[
-['Add',form('<span class="m">Front</span>','<span class="m">Back</span>','cooking ×','')],
-['Choosing a tag',form('<span class="m">Front</span>','<span class="m">Back</span>','cooking ×','',some(all))],
-['New tag',newTag],
+['Add',form('<span class="m">Front</span>','<span class="m">Back</span>','','')],
+['Choose tag',choose],
 ['Edit',editing],
 ['Library',library],
+['Tag page',tagPage()],
+['Editing a tag',tagPage(1)],
+['Deleting a tag',tagPage(1)+`<div class="scrim"><div class="sheet"><div style="font-size:24px;font-weight:600">Delete “databases”?</div><div class="m" style="margin:4px 0 24px">1 card and 1 tag inside it move up to cs. No cards are deleted.</div><div class="btn no">Delete tag</div><div class="btn alt">Cancel</div></div></div>`],
 ['Settings',nav('Settings')+`<div class="main"><div class="pan"><div class="x sb">Daily goal<span class="x">${ic('minus','rd')}<b>20</b>${ic('plus','rd')}</span></div><div class="x sb">Streak<span class="m">6 days</span></div></div></div>`]]],
 ['Filtering and details','One filter icon opens the same sheet from Review and Library. Active and Archived show only in the Library. Long answers scroll above the ratings, and Delete asks first.',[
-['Filter sheet',library+`<div class="scrim"><div class="sheet"><span class="m">Tags</span>${chips(['cs','databases','apis','cooking','history','statistics'],['databases'])}<span class="m">Priority</span>${chips(['Low','Medium','High'],[])}<span class="m">Show</span>${chips(['Active','Archived'],['Active'])}<div class="btn">Show 14 cards</div></div></div>`],
+['Filter sheet',library+`<div class="scrim"><div class="sheet"><span class="m">Priority</span>${chips(['Low','Medium','High'],[])}<span class="m">Show</span>${chips(['Active','Archived'],['Active'])}<span class="m">Tags</span><div style="height:290px;overflow:hidden;margin:6px 0 16px">${T.map(([d,n])=>row(d,tick(n,{databases:'on',indexing:'pt'}[n]))).join('')}</div><div class="btn">Show 14 cards</div></div></div>`],
 ['Filtered review',review('<div class="goal x"><span class="chip on">databases ×</span><span class="m" style="margin-left:auto">14 left</span>'+ic('filter')+'</div>')],
 ['Long answer',review(goal(12),1,'How does MVCC let readers and writers work at the same time?',long)],
 ['Delete',editing+`<div class="scrim"><div class="sheet"><div style="font-size:24px;font-weight:600">Delete this card?</div><div class="m" style="margin:4px 0 24px">You can’t undo this.</div><div class="btn no">Delete</div><div class="btn alt">Cancel</div></div></div>`]]]];

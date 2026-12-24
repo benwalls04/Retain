@@ -101,3 +101,22 @@
   padding: 8px 15px;
   font-size: var(--text-sm);
 }
+
+/* A row of the tag tree, set in by `--depth` levels. The lines run down from the middle of the
+   checkbox or arrow of each level above. */
+@utility tree-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-left: calc(12px + var(--depth) * 24px);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 23px;
+    width: max(0px, calc(var(--depth) * 24px - 1px));
+    background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 24px);
+    pointer-events: none;
+  }
+}

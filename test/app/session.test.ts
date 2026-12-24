@@ -281,6 +281,20 @@ describe("a filtered review", () => {
     expect([current(), left()]).toEqual(["b", 1]);
   });
 
+  it("keeps its place when its tag is renamed, and ends when nothing is left to filter by", () => {
+    session.setCards([older("other")]);
+    const endless = current();
+    session.setCards([older("other"), tagged("a"), tagged("b", 1), tagged("c", 2)]);
+    session.applyFilter(cs);
+    session.rate("got-it");
+    const { run, turn } = session.getState();
+    session.updateFilter((filter) => ({ ...filter, tags: ["code"] }));
+    session.setCards(["b", "c", "a"].map((id) => ({ ...tagged(id, 1), tags: ["code"] })).concat(older("other")));
+    expect(session.getState()).toMatchObject({ currentId: "b", left: 2, run, turn });
+    session.updateFilter(() => noFilter);
+    expect([current(), session.getState().left]).toEqual([endless, 0]);
+  });
+
   it("can match nothing", () => {
     session.setCards([older("a")]);
     session.applyFilter(cs);
