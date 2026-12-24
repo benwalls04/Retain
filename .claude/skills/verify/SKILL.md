@@ -44,7 +44,7 @@ npx playwright-cli snapshot
 npx playwright-cli screenshot --filename=.playwright-cli/library.png
 ```
 
-Use `resize 1440 900` for a wide screen and `set-color-scheme dark` for dark. The screens are `/`, `/library`, `/settings` and the add form, `/add`. Compare the look with `.claude/docs/mockup.html`.
+Use `resize 1440 900` for a wide screen and `set-color-scheme dark` for dark. The screens are `/`, `/library`, `/settings`, the add form, `/add`, and the edit form, `/library/<card-id>`. Compare the look with `.claude/docs/mockup.html`.
 
 **API:** sign in with curl and keep the cookie:
 
@@ -60,6 +60,7 @@ curl -s -b /tmp/retain-cookie http://localhost:5173/api/cards
 ## Gotchas
 
 - Port 5173 is fixed, and `npm run dev` fails if it is taken, so a check never runs against another checkout. When one is running, use `npm run dev -- --port 5174`.
+- A browser route such as `**/api/cards*` also blocks the app's own source file `/src/api/cards.ts`, which leaves the page blank. Match `localhost:5173/api/` instead. Routes last until they are removed or the browser closes.
 - Running `npm run setup` while the app is running leaves the app on the deleted database, and fails on Windows.
 - A signed-out page logs a 401 for `/api/session` in the browser console. That is expected.
 - In cloud sessions, Wrangler and the app warn about a proxy and may log refused connections to `workers.cloudflare.com` and `sparrow.cloudflare.com`. Both are harmless.

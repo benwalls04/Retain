@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
 import { useCreateCard } from "../api/queries.ts";
 import { CardForm, type CardFields } from "../ui/CardForm.tsx";
+import { useClose } from "../ui/useClose.ts";
 
 const emptyCard: CardFields = { front: "", back: "", priority: "medium", tags: [], typedTag: "" };
 
@@ -68,8 +68,7 @@ export function useNewCard() {
 }
 
 export function AddCard({ newCard }: { newCard: ReturnType<typeof useNewCard> }) {
-  const navigate = useNavigate();
-  const location = useLocation();
+  const close = useClose("/");
   const { fields, front, change, open, save, saving, failed, saved } = newCard;
 
   useLayoutEffect(() => {
@@ -78,10 +77,6 @@ export function AddCard({ newCard }: { newCard: ReturnType<typeof useNewCard> })
     // Only when the form opens.
     // oxlint-disable-next-line react/exhaustive-deps
   }, []);
-
-  // The first page of a visit has the key "default", and nothing of the app to go back to.
-  const close = () =>
-    location.key === "default" ? navigate("/", { replace: true }) : navigate(-1);
 
   return (
     <CardForm

@@ -33,8 +33,8 @@ interface CardFormProps {
   /** Shown between the close and save buttons. */
   message?: ReactNode;
   frontRef?: Ref<HTMLTextAreaElement>;
-  /** Shown below the priority. */
-  children?: ReactNode;
+  /** Shown below the priority. `finish` gives the fields as `onSave` would get them. */
+  children?: (form: { canSave: boolean; finish: () => CardFields }) => ReactNode;
 }
 
 /** The whole screen for adding or editing a card. */
@@ -50,9 +50,14 @@ export function CardForm(props: CardFormProps) {
     if (!saving) onChange({ ...fields, ...changes });
   };
 
+  const finish = (): CardFields => ({
+    ...fields,
+    tags: finishTags(fields.tags, fields.typedTag, known),
+    typedTag: "",
+  });
+
   const save = () => {
-    if (!canSave) return;
-    onSave({ ...fields, tags: finishTags(fields.tags, fields.typedTag, known), typedTag: "" });
+    if (canSave) onSave(finish());
   };
 
   const submit = (event: SubmitEvent) => {
@@ -136,7 +141,7 @@ export function CardForm(props: CardFormProps) {
               </label>
             ))}
           </fieldset>
-          {children}
+          {children?.({ canSave, finish })}
         </main>
       </form>
     </Column>

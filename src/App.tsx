@@ -1,7 +1,8 @@
 import { Navigate, Route, Routes } from "react-router";
 import { useSession } from "./api/queries.ts";
 import { AddCard, useNewCard } from "./screens/AddCard.tsx";
-import { Library } from "./screens/Library.tsx";
+import { EditLibraryCard } from "./screens/EditLibraryCard.tsx";
+import { Library, useLibraryView } from "./screens/Library.tsx";
 import { Review } from "./screens/Review.tsx";
 import { Settings } from "./screens/Settings.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
@@ -12,6 +13,7 @@ import { Message } from "./ui/Message.tsx";
 export function App() {
   const session = useSession();
   const newCard = useNewCard();
+  const libraryView = useLibraryView();
 
   if (session.data === undefined) {
     // Counts rather than isError, which is false again while a retry runs.
@@ -38,10 +40,11 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Review />} />
-        <Route path="library" element={<Library />} />
+        <Route path="library" element={<Library view={libraryView} />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
+      <Route path="library/:id" element={<EditLibraryCard view={libraryView} />} />
       <Route path="add" element={<AddCard newCard={newCard} />} />
     </Routes>
   );

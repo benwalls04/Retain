@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { useCards } from "../api/queries.ts";
 import { FlipCard } from "../review/FlipCard.tsx";
 import { useReviewSession } from "../review/ReviewProvider.tsx";
+import { CardsProblem } from "../ui/CardsProblem.tsx";
 import { Message } from "../ui/Message.tsx";
 
 export function Review() {
@@ -16,7 +17,8 @@ export function Review() {
 function ReviewStream() {
   const session = useReviewSession();
   const { currentId, turn, saveFailed } = useSyncExternalStore(session.subscribe, session.getState);
-  const { data: cards, dataUpdatedAt, ...query } = useCards("active");
+  const query = useCards("active");
+  const { data: cards, dataUpdatedAt } = query;
 
   // Runs before painting, so a missing card is replaced unseen. dataUpdatedAt also covers a
   // refresh that changed nothing, since a new day may have started.
@@ -31,20 +33,7 @@ function ReviewStream() {
     return () => clearInterval(timer);
   }, [session, cards, currentId]);
 
-  if (!cards) {
-    // Counts rather than isError, which is false again while a retry runs.
-    if (query.failureCount === 0 && query.errorUpdateCount === 0) return null;
-    return (
-      <Message
-        text="Can’t load your cards"
-        action={{
-          label: "Try again",
-          onClick: () => void query.refetch(),
-          disabled: query.isFetching,
-        }}
-      />
-    );
-  }
+  if (!cards) return <CardsProblem query={query} />;
 
   const card = cards.find(({ id }) => id === currentId);
   return (

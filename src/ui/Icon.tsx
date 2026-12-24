@@ -1,6 +1,8 @@
 const paths = {
   plus: "M12 5v14M5 12h14",
   close: "M6 6l12 12M18 6L6 18",
+  find: "M5 11a6 6 0 1 0 12 0a6 6 0 1 0-12 0M16 16l4 4",
+  filter: "M4 7h16M7 12h10M10 17h4",
 };
 
 /** An icon from the mockup. Whatever holds it needs its own accessible name. */

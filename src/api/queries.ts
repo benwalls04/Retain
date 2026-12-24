@@ -50,27 +50,57 @@ export const useSession = () => useQuery({ queryKey: sessionKey, queryFn: checkS
 export const useCards = (state?: CardState) =>
   useQuery({ queryKey: [...cardsKey, state ?? "all"], queryFn: () => loadCards(state) });
 
-function useCardMutation<Input, Output>(mutationFn: (input: Input) => Promise<Output>) {
+/** The order the API returns cards in. */
+const oldestFirst = (a: Card, b: Card) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1);
+
+/** Puts a changed card into every loaded list it belongs in. Without a card, removes it. */
+function updateLoadedCards(queryClient: QueryClient, id: string, card?: Card) {
+  for (const [key, cards] of queryClient.getQueriesData<Card[]>({ queryKey: cardsKey })) {
+    if (!cards) continue;
+    const others = cards.filter((other) => other.id !== id);
+    const belongs = card && (key[1] === "all" || key[1] === card.state);
+    queryClient.setQueryData(key, belongs ? [...others, card].sort(oldestFirst) : others);
+  }
+}
+
+function useCardMutation<Input, Output>(
+  mutationFn: (input: Input) => Promise<Output>,
+  /** The changed card, or only its id when it is gone. */
+  toChange: (output: Output, input: Input) => { id: string; card?: Card },
+) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
     // Not returned, so a change counts as done before the cards have reloaded.
-    onSuccess: () => {
+    onSuccess: (output, input) => {
+      const { id, card } = toChange(output, input);
+      updateLoadedCards(queryClient, id, card);
       void queryClient.invalidateQueries({ queryKey: cardsKey });
     },
   });
 }
 
-export const useCreateCard = () => useCardMutation(createCard);
+const changed = (card: Card) => ({ id: card.id, card });
+
+export const useCreateCard = () => useCardMutation(createCard, changed);
 
 export const useEditCard = () =>
-  useCardMutation(({ id, changes }: { id: string; changes: CardChanges }) => editCard(id, changes));
+  useCardMutation(
+    ({ id, changes }: { id: string; changes: CardChanges }) => editCard(id, changes),
+    changed,
+  );
 
-export const useArchiveCard = () => useCardMutation(archiveCard);
+export const useArchiveCard = () => useCardMutation(archiveCard, changed);
 
-export const useUnarchiveCard = () => useCardMutation(unarchiveCard);
+export const useUnarchiveCard = () => useCardMutation(unarchiveCard, changed);
 
-export const useDeleteCard = () => useCardMutation(deleteCard);
+/** A card that is already gone counts as deleted, such as when an earlier answer was lost. */
+const deleteOrGone = (id: string) =>
+  deleteCard(id).catch((error: unknown) => {
+    if (!(error instanceof ApiError && error.status === 404)) throw error;
+  });
+
+export const useDeleteCard = () => useCardMutation(deleteOrGone, (_, id) => ({ id }));
 
 /** Saves ratings for a review session, which outlives any one screen and so can't use a hook. */
 export function reviewSender(queryClient: QueryClient) {
