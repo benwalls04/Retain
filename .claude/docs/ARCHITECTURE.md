@@ -87,6 +87,12 @@ The repo is public. Secrets, admin keys and card data never go in it.
 - Screens are checked by the `verify` skill in a real browser against a local database. There is no separate suite of screen tests.
 - iPhone-only behavior, such as the home screen install, is checked by the user.
 
+### Playwright CLI drives the browser
+
+- **Chosen:** Playwright CLI, pinned to one version in the repo, with its skill committed under `.claude/skills`. The `verify` skill uses it for every browser check, on the laptop and in cloud threads, which come with Chrome.
+- **Why:** agents can click, type and take screenshots step by step without writing scripts, and it uses less context than an MCP server.
+- **Rejected:** Playwright MCP, because cloud threads in a Claude project do not load MCP servers from the repo. ChromeDriver, because every check needs a script, though it is the fallback if Playwright CLI does not work in the cloud.
+
 ## Deployment
 
 - **Chosen:** a GitHub Action named Deploy that the user starts with **Run workflow**. It takes the latest `main`, runs the tests, applies migrations to production, then publishes the Worker to Cloudflare's free plan. It stops if any step fails.
