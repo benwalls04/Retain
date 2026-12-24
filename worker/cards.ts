@@ -7,7 +7,8 @@ import {
   type CardState,
 } from "../shared/cards.ts";
 import { MAX_STRENGTH } from "../shared/review-numbers.ts";
-import { parseReview } from "../shared/review.ts";
+import { parseReview, type SavedReview } from "../shared/review.ts";
+import { readJson } from "./json.ts";
 
 interface CardRow {
   id: string;
@@ -34,9 +35,6 @@ const toCard = (row: CardRow): Card => ({
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
-
-/** The request's JSON, or undefined when it isn't JSON, which the parsers refuse. */
-const readJson = (request: { json(): Promise<unknown> }) => request.json().catch(() => undefined);
 
 export const cards = new Hono<{ Bindings: Env }>();
 
@@ -98,7 +96,7 @@ cards.post("/:id/reviews", async (c) => {
   // A batch saves all of it or none. Both writes skip a review the card already has, so sending
   // one twice counts once. The day goes first, because the card's update hides that check.
   // A late review, older than one from another device, counts for its day but leaves the card.
-  const [, , found] = await c.env.DB.batch<CardRow>([
+  const [, , found, counted] = await c.env.DB.batch([
     c.env.DB.prepare(
       `INSERT INTO days (date, review_count, goal)
        SELECT ?1, 1, (SELECT daily_goal FROM settings) FROM cards
@@ -113,7 +111,11 @@ cards.post("/:id/reviews", async (c) => {
        WHERE id = ?4 AND state = 'active' AND (last_reviewed_at IS NULL OR last_reviewed_at < ?3)`,
     ).bind(rating, MAX_STRENGTH, reviewedAt, id),
     c.env.DB.prepare("SELECT * FROM cards WHERE id = ? AND state = 'active'").bind(id),
+    c.env.DB.prepare("SELECT review_count FROM days WHERE date = ?").bind(day),
   ]);
-  const row = found?.results[0];
-  return row ? c.json(toCard(row)) : c.json({ error: "No such active card" }, 404);
+  const row = found!.results[0] as CardRow | undefined;
+  if (!row) return c.json({ error: "No such active card" }, 404);
+  const { review_count } = (counted!.results[0] ?? { review_count: 0 }) as { review_count: number };
+  const saved: SavedReview = { card: toCard(row), reviewCount: review_count };
+  return c.json(saved);
 });

@@ -1,3 +1,4 @@
+import type { Card } from "./cards.ts";
 import { DAY_START_HOUR, MAX_STRENGTH } from "./review-numbers.ts";
 
 export const RATINGS = ["forgot", "got-it"] as const;
@@ -9,6 +10,13 @@ export interface Review {
   reviewedAt: number;
   /** The user's local day, such as "2026-12-23". */
   day: string;
+}
+
+/** The API's answer to a review. */
+export interface SavedReview {
+  card: Card;
+  /** How many reviews the review's day has now. */
+  reviewCount: number;
 }
 
 export class InvalidReview extends Error {}
@@ -25,7 +33,7 @@ export function dayOf(time: number): string {
   return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1, 2)}-${pad(date.getDate(), 2)}`;
 }
 
-const isDay = (value: unknown): value is string => {
+export const isDay = (value: unknown): value is string => {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
   // An impossible day, such as February 30, is either invalid or moves to another date.

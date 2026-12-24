@@ -1,7 +1,10 @@
 import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { useCards } from "../api/queries.ts";
 import { FlipCard } from "../review/FlipCard.tsx";
+import { GoalBar } from "../review/GoalBar.tsx";
+import { GoalCard } from "../review/GoalCard.tsx";
 import { useReviewSession } from "../review/ReviewProvider.tsx";
+import { useProgress } from "../review/useProgress.ts";
 import { CardsProblem } from "../ui/CardsProblem.tsx";
 import { Message } from "../ui/Message.tsx";
 
@@ -16,7 +19,11 @@ export function Review() {
 
 function ReviewStream() {
   const session = useReviewSession();
-  const { currentId, turn, saveFailed } = useSyncExternalStore(session.subscribe, session.getState);
+  const { currentId, turn, saveFailed, celebration } = useSyncExternalStore(
+    session.subscribe,
+    session.getState,
+  );
+  const { progress } = useProgress();
   const query = useCards("active");
   const { data: cards, dataUpdatedAt } = query;
 
@@ -38,6 +45,7 @@ function ReviewStream() {
   const card = cards.find(({ id }) => id === currentId);
   return (
     <>
+      {progress && cards.length > 0 && <GoalBar progress={progress} />}
       {saveFailed && (
         <div role="alert" className="mb-2 flex flex-none items-center justify-between text-xs">
           Some ratings aren’t saved
@@ -50,7 +58,9 @@ function ReviewStream() {
           </button>
         </div>
       )}
-      {card ? (
+      {celebration !== null ? (
+        <GoalCard streak={celebration} onContinue={() => session.endCelebration()} />
+      ) : card ? (
         <FlipCard key={turn} card={card} onRate={(rating) => session.rate(rating)} />
       ) : cards.length === 0 ? (
         <Message text="No cards yet" />

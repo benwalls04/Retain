@@ -10,7 +10,7 @@ let session: ReviewSession;
 
 beforeEach(() => {
   now = NOON;
-  send = vi.fn<SendReview>().mockResolvedValue();
+  send = vi.fn<SendReview>().mockResolvedValue(undefined);
   session = new ReviewSession(send, () => now++, () => 0);
 });
 
@@ -96,7 +96,9 @@ describe("saving", () => {
 
   it("sends one at a time, in order", async () => {
     let finish = () => {};
-    send.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    send.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = () => resolve(undefined))),
+    );
     session.setCards([older("a"), older("b")]);
     rateAll();
     expect(sent()).toEqual(["a"]);
@@ -117,5 +119,117 @@ describe("saving", () => {
     expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
     await session.sendWaiting();
     expect(send).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("the daily goal", () => {
+  const day = "2026-12-23";
+  const start = (reviewCount: number, goal = 3) =>
+    session.setProgress({ day, goal, reviewCount, earlierStreak: 6 });
+  const count = () => session.getState().progress?.reviewCount;
+  const celebration = () => session.getState().celebration;
+
+  beforeEach(() => {
+    session.setCards(["a", "b", "c", "d"].map(older));
+  });
+
+  it("counts ratings before they are saved, and each only once after", async () => {
+    let reviewCount = 0;
+    let finish = () => {};
+    send.mockImplementation(
+      () => new Promise((resolve) => (finish = () => resolve(++reviewCount))),
+    );
+    start(0);
+    session.rate("got-it");
+    session.rate("forgot");
+    expect(count()).toBe(2);
+    finish();
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(count()).toBe(2);
+    // Loaded after the second was stored, but before its answer arrived.
+    start(2);
+    expect(count()).toBe(2);
+    finish();
+    await vi.waitFor(() => expect(reviewCount).toBe(2));
+    expect(count()).toBe(2);
+    start(5);
+    expect(count()).toBe(5);
+  });
+
+  it("keeps counting ratings that failed to save", async () => {
+    send.mockRejectedValue(new Error("offline"));
+    start(0);
+    session.rate("got-it");
+    await vi.waitFor(() => expect(session.getState().saveFailed).toBe(true));
+    session.rate("got-it");
+    expect(count()).toBe(2);
+  });
+
+  it("celebrates only the rating that reaches the goal, then goes on", () => {
+    start(1);
+    session.rate("got-it");
+    expect(celebration()).toBeNull();
+    session.rate("forgot");
+    expect(celebration()).toBe(7);
+    const next = current();
+    session.endCelebration();
+    expect([celebration(), current()]).toEqual([null, next]);
+    session.rate("got-it");
+    expect([celebration(), count()]).toEqual([null, 4]);
+  });
+
+  it("celebrates a raised goal again, but not a lowered one", () => {
+    start(2);
+    session.rate("got-it");
+    session.endCelebration();
+    start(2, 5);
+    expect(count()).toBe(3);
+    session.rate("got-it");
+    expect(celebration()).toBeNull();
+    session.rate("got-it");
+    expect(celebration()).toBe(7);
+    session.endCelebration();
+
+    start(2, 1);
+    expect(celebration()).toBeNull();
+  });
+
+  it("celebrates when the last card of the day reaches the goal", () => {
+    start(0, 4);
+    rateAll();
+    expect([celebration(), current()]).toEqual([7, null]);
+  });
+
+  it("waits for ratings made before progress loaded, then counts and celebrates them", async () => {
+    let finish = () => {};
+    send.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = () => resolve(3))),
+    );
+    session.rate("got-it");
+    // The load may or may not include the rating, so it can't be used yet.
+    start(3);
+    expect([count(), celebration()]).toEqual([undefined, null]);
+    finish();
+    await vi.waitFor(() => {
+      start(3);
+      expect([count(), celebration()]).toEqual([3, 7]);
+    });
+    session.endCelebration();
+    start(3);
+    expect(celebration()).toBeNull();
+  });
+
+  it("doesn't celebrate a goal that was met before the app opened", () => {
+    start(5);
+    expect(celebration()).toBeNull();
+    session.rate("got-it");
+    expect(celebration()).toBeNull();
+  });
+
+  it("leaves yesterday's progress alone after 4 AM", () => {
+    start(2);
+    now = new Date(2026, 11, 24, 4).getTime();
+    session.rate("got-it");
+    expect([celebration(), count()]).toEqual([null, 2]);
   });
 });

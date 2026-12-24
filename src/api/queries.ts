@@ -4,10 +4,12 @@ import {
   QueryCache,
   QueryClient,
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import type { Card, CardChanges, CardState } from "../../shared/cards.ts";
+import type { GoalChange, Progress } from "../../shared/goal.ts";
 import type { Review } from "../../shared/review.ts";
 import {
   archiveCard,
@@ -19,10 +21,13 @@ import {
   unarchiveCard,
 } from "./cards.ts";
 import { ApiError, isSignedOut } from "./client.ts";
+import { changeGoal, loadProgress } from "./goal.ts";
 import { checkSession } from "./session.ts";
 
 export const sessionKey = ["session"];
 const cardsKey = ["cards"];
+const progressKey = ["progress"];
+const goalKey = ["goal"];
 
 export function createQueryClient(): QueryClient {
   // Any refused request shows the sign-in screen.
@@ -102,6 +107,52 @@ const deleteOrGone = (id: string) =>
 
 export const useDeleteCard = () => useCardMutation(deleteOrGone, (_, id) => ({ id }));
 
+/** Puts a saved change into a day's loaded progress. */
+async function updateProgress(queryClient: QueryClient, day: string, changes: Partial<Progress>) {
+  const queryKey = [...progressKey, day];
+  // A load that started before the save could bring back the old numbers, so it starts over. One
+  // that failed gets another try.
+  const reload =
+    queryClient.isFetching({ queryKey }) > 0 || !queryClient.getQueryData<Progress>(queryKey);
+  await queryClient.cancelQueries({ queryKey });
+  queryClient.setQueryData<Progress>(queryKey, (progress) => progress && { ...progress, ...changes });
+  if (reload) void queryClient.invalidateQueries({ queryKey });
+}
+
+/** A day's saved progress, with a goal still being saved already in place. */
+export function useSavedProgress(day: string) {
+  const { data, ...query } = useQuery({
+    queryKey: [...progressKey, day],
+    queryFn: () => loadProgress(day),
+  });
+  const goal = useMutationState({
+    filters: { mutationKey: goalKey, status: "pending" },
+    select: (mutation) => (mutation.state.variables as GoalChange).goal,
+  }).at(-1);
+  return { ...query, data: data && goal !== undefined ? { ...data, goal } : data };
+}
+
+export function useChangeGoal() {
+  const queryClient = useQueryClient();
+  const { mutate } = useMutation({
+    mutationKey: goalKey,
+    // One at a time, in order, so quick taps end on the last goal.
+    scope: { id: "goal" },
+    mutationFn: changeGoal,
+    onSuccess: (_, { goal, day }) => updateProgress(queryClient, day, { goal }),
+    // The goal may have been saved even though the answer was lost.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: progressKey });
+    },
+  });
+  // Read from the cache, so a failure still shows after leaving Settings and returning.
+  const status = useMutationState({
+    filters: { mutationKey: goalKey },
+    select: (mutation) => mutation.state.status,
+  }).at(-1);
+  return { changeGoal: mutate, failed: status === "error" };
+}
+
 /** Saves ratings for a review session, which outlives any one screen and so can't use a hook. */
 export function reviewSender(queryClient: QueryClient) {
   const observer = new MutationObserver(queryClient, {
@@ -109,17 +160,26 @@ export function reviewSender(queryClient: QueryClient) {
     retry: (failures, error) =>
       !(error instanceof ApiError && error.status < 500) && failures < 2,
   });
-  return async (id: string, review: Review): Promise<void> => {
+  return async (id: string, review: Review): Promise<number | undefined> => {
     try {
-      const saved = await observer.mutate({ id, review });
+      const { card: saved, reviewCount } = await observer.mutate({ id, review });
       // Loading every card again after each rating would be wasteful.
       queryClient.setQueriesData<Card[]>({ queryKey: cardsKey }, (cards) =>
         cards?.map((card) => (card.id === id ? saved : card)),
       );
+      await updateProgress(queryClient, review.day, { reviewCount });
+      // A rating saved after its day ended can change the streak that later days start from.
+      void queryClient.invalidateQueries({
+        queryKey: progressKey,
+        predicate: ({ queryKey: [, day] }) => (day as string) > review.day,
+      });
+      return reviewCount;
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 404)) throw error;
       // The card was archived or deleted elsewhere, so its rating is dropped.
+      void queryClient.invalidateQueries({ queryKey: progressKey });
       void queryClient.invalidateQueries({ queryKey: cardsKey });
+      return undefined;
     }
   };
 }

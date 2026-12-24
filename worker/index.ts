@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import { InvalidCard } from "../shared/cards.ts";
+import { InvalidGoal } from "../shared/goal.ts";
 import { InvalidReview } from "../shared/review.ts";
 import { cards } from "./cards.ts";
+import { goal } from "./goal.ts";
 import { isPassword, requireSession, startSession } from "./session.ts";
 
 export const app = new Hono<{ Bindings: Env }>();
@@ -27,11 +29,16 @@ app.get("/api/session", async (c) => {
 });
 
 app.route("/api/cards", cards);
+app.route("/api", goal);
 
 app.notFound((c) => c.json({ error: "Not found" }, 404));
 
 app.onError((error, c) => {
-  if (error instanceof InvalidCard || error instanceof InvalidReview) {
+  if (
+    error instanceof InvalidCard ||
+    error instanceof InvalidGoal ||
+    error instanceof InvalidReview
+  ) {
     return c.json({ error: error.message }, 400);
   }
   console.error(error);

@@ -25,11 +25,11 @@ describe("reviews", () => {
     const card = await createCard({ front: "a", back: "b" });
     const strengths = [];
     for (let time = 1; time <= 6; time++) {
-      strengths.push((await reviewCard(card.id, review(time))).strength);
+      strengths.push((await reviewCard(card.id, review(time))).card.strength);
     }
     expect(strengths).toEqual([1, 2, 3, 4, 5, 5]);
 
-    const forgotten = await reviewCard(card.id, review(7, { rating: "forgot" }));
+    const { card: forgotten } = await reviewCard(card.id, review(7, { rating: "forgot" }));
     expect(forgotten).toEqual({ ...card, strength: 0, lastReviewedAt: 7 });
     expect(await loadCards()).toEqual([forgotten]);
   });
@@ -38,8 +38,8 @@ describe("reviews", () => {
     const { id } = await createCard({ front: "a", back: "b" });
     await reviewCard(id, review(1));
     await env.DB.exec("UPDATE settings SET daily_goal = 35");
-    await reviewCard(id, review(2));
-    await reviewCard(id, review(3, { day: "2026-12-24" }));
+    expect((await reviewCard(id, review(2))).reviewCount).toBe(2);
+    expect((await reviewCard(id, review(3, { day: "2026-12-24" }))).reviewCount).toBe(1);
     expect(await days()).toEqual([
       { date: "2026-12-23", review_count: 2, goal: 20 },
       { date: "2026-12-24", review_count: 1, goal: 35 },
@@ -56,7 +56,10 @@ describe("reviews", () => {
   it("counts a late review without undoing a newer one", async () => {
     const { id } = await createCard({ front: "a", back: "b" });
     const newer = await reviewCard(id, review(5));
-    expect(await reviewCard(id, review(4, { rating: "forgot" }))).toEqual(newer);
+    expect(await reviewCard(id, review(4, { rating: "forgot" }))).toEqual({
+      ...newer,
+      reviewCount: 2,
+    });
     expect(await days()).toEqual([{ date: "2026-12-23", review_count: 2, goal: 20 }]);
   });
 

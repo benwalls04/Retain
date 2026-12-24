@@ -1,4 +1,5 @@
 import type { Card } from "../../shared/cards.ts";
+import { streakOf, type Progress } from "../../shared/goal.ts";
 import { dayOf, nextStrength, type Rating, type Review } from "../../shared/review.ts";
 import { pickCard } from "./pick.ts";
 
@@ -9,14 +10,31 @@ export interface ReviewState {
   turn: number;
   /** Whether ratings are waiting after a failed save. */
   saveFailed: boolean;
+  /** The latest known day's progress, with waiting ratings counted. Null until it is loaded. */
+  progress: DayProgress | null;
+  /** The streak to celebrate, from the rating that reached the goal until the user moves on. */
+  celebration: number | null;
 }
 
-/** Saves a review. Returns once it is saved or can never be, and throws when it is worth another try. */
-export type SendReview = (cardId: string, review: Review) => Promise<void>;
+export interface DayProgress extends Progress {
+  day: string;
+}
+
+/**
+ * Saves a review. Returns its day's review count once it is saved, or nothing when it can never
+ * be. Throws when it is worth another try.
+ */
+export type SendReview = (cardId: string, review: Review) => Promise<number | undefined>;
 
 /** One run of the unfiltered review. It outlives the screen, so leaving and returning keeps its place. */
 export class ReviewSession {
-  #state: ReviewState = { currentId: null, turn: 0, saveFailed: false };
+  #state: ReviewState = {
+    currentId: null,
+    turn: 0,
+    saveFailed: false,
+    progress: null,
+    celebration: null,
+  };
   readonly #listeners = new Set<() => void>();
   #cards: Card[] = [];
   /** Ratings made here, laid over loaded cards that may be older than them. */
@@ -27,6 +45,10 @@ export class ReviewSession {
   #repeatsDay: string | null = null;
   readonly #queue: { cardId: string; review: Review }[] = [];
   #sending = false;
+  /** Progress as saved on the server, without the waiting ratings. */
+  #saved: DayProgress | null = null;
+  /** Ratings made before their day's progress was known. */
+  #uncounted = { day: "", ratings: 0 };
 
   constructor(
     private readonly send: SendReview,
@@ -54,6 +76,19 @@ export class ReviewSession {
     if (!this.#current()) this.#pick();
   }
 
+  /** Takes freshly loaded progress. */
+  setProgress(progress: DayProgress): void {
+    const known = this.#saved?.day === progress.day ? this.#saved : null;
+    // While ratings are being sent, the loaded count may already include one of them. The count
+    // known before is right. Without one, progress waits for the last answer, which updates it.
+    const waiting = this.#waitingOn(progress.day) > 0;
+    if (waiting && !known) return;
+    this.#saved = waiting ? { ...progress, reviewCount: known!.reviewCount } : progress;
+    this.#updateProgress();
+    if (known || this.#uncounted.day !== progress.day) return;
+    this.#celebrateIfReached(progress.reviewCount - this.#uncounted.ratings);
+  }
+
   rate(rating: Rating): void {
     const card = this.#current();
     if (!card) return;
@@ -62,8 +97,14 @@ export class ReviewSession {
     this.#rated.set(card.id, rated);
     this.#cards = this.#cards.map((each) => (each === card ? { ...card, ...rated } : each));
     this.#queue.push({ cardId: card.id, review: { rating, reviewedAt, day: dayOf(reviewedAt) } });
+    this.#countRating(dayOf(reviewedAt));
     this.#pick();
     void this.sendWaiting();
+  }
+
+  /** Leaves the celebration for the next card. */
+  endCelebration(): void {
+    this.#update({ celebration: null });
   }
 
   /** Allows repeats until the day ends. */
@@ -82,13 +123,49 @@ export class ReviewSession {
     this.#update({ saveFailed: false });
     try {
       while (this.#queue[0]) {
-        await this.send(this.#queue[0].cardId, this.#queue[0].review);
+        const { cardId, review } = this.#queue[0];
+        const reviewCount = await this.send(cardId, review);
         this.#queue.shift();
+        if (this.#saved?.day === review.day && reviewCount !== undefined) {
+          this.#saved = { ...this.#saved, reviewCount };
+        }
+        this.#updateProgress();
       }
     } catch {
       this.#update({ saveFailed: true });
     } finally {
       this.#sending = false;
+    }
+  }
+
+  #waitingOn(day: string): number {
+    return this.#queue.filter(({ review }) => review.day === day).length;
+  }
+
+  #updateProgress(): void {
+    const saved = this.#saved;
+    if (!saved) return;
+    const progress = { ...saved, reviewCount: saved.reviewCount + this.#waitingOn(saved.day) };
+    this.#update({ progress });
+  }
+
+  /** Call right after a rating is added to the queue. */
+  #countRating(day: string): void {
+    if (this.#saved?.day === day) {
+      const before = this.#state.progress!.reviewCount;
+      this.#updateProgress();
+      this.#celebrateIfReached(before);
+    } else {
+      const ratings = this.#uncounted.day === day ? this.#uncounted.ratings : 0;
+      this.#uncounted = { day, ratings: ratings + 1 };
+    }
+  }
+
+  /** Celebrates when ratings made here took the count from below the goal to it. */
+  #celebrateIfReached(before: number): void {
+    const progress = this.#state.progress!;
+    if (before < progress.goal && progress.reviewCount >= progress.goal) {
+      this.#update({ celebration: streakOf(progress) });
     }
   }
 

@@ -1,5 +1,5 @@
 import type { Card, CardChanges, CardState, NewCard } from "../../shared/cards.ts";
-import type { Review } from "../../shared/review.ts";
+import type { Review, SavedReview } from "../../shared/review.ts";
 import { api } from "./client.ts";
 
 /** Oldest first. Loads active and archived cards when no state is given. */
@@ -19,4 +19,4 @@ export const deleteCard = (id: string) => api("DELETE", `/cards/${encodeURICompo
 
 /** Saves a rating. Sending the same review again changes nothing. */
 export const reviewCard = (id: string, review: Review) =>
-  api<Card>("POST", `/cards/${encodeURIComponent(id)}/reviews`, review);
+  api<SavedReview>("POST", `/cards/${encodeURIComponent(id)}/reviews`, review);
