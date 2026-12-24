@@ -44,7 +44,10 @@ function useCardMutation<Input, Output>(mutationFn: (input: Input) => Promise<Ou
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: cardsKey }),
+    // Not returned, so a change counts as done before the cards have reloaded.
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: cardsKey });
+    },
   });
 }
 

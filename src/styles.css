@@ -91,3 +91,13 @@
   background: var(--card);
   padding: 18px 20px;
 }
+
+@utility chip {
+  max-width: 100%;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  border-radius: var(--radius-field);
+  background: var(--chip);
+  padding: 8px 15px;
+  font-size: var(--text-sm);
+}

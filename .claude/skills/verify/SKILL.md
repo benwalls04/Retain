@@ -44,7 +44,7 @@ npx playwright-cli snapshot
 npx playwright-cli screenshot --filename=.playwright-cli/library.png
 ```
 
-Use `resize 1440 900` for a wide screen and `set-color-scheme dark` for dark. The screens are `/`, `/library` and `/settings`. Compare the look with `.claude/docs/mockup.html`.
+Use `resize 1440 900` for a wide screen and `set-color-scheme dark` for dark. The screens are `/`, `/library`, `/settings` and the add form, `/add`. Compare the look with `.claude/docs/mockup.html`.
 
 **API:** sign in with curl and keep the cookie:
 

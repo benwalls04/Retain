@@ -1,5 +1,6 @@
-import { NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet } from "react-router";
 import { Column } from "./Column.tsx";
+import { Icon } from "./Icon.tsx";
 
 const screens = [
   { to: "/", name: "Review" },
@@ -21,8 +22,13 @@ export function Layout() {
             {name}
           </NavLink>
         ))}
-        {/* The add button goes here. */}
-        <div className="ml-auto size-[54px] flex-none" />
+        <Link
+          to="/add"
+          aria-label="Add card"
+          className="ml-auto grid size-[54px] flex-none place-items-center rounded-full bg-accent text-on-accent"
+        >
+          <Icon name="plus" className="size-7" />
+        </Link>
       </nav>
       <main className="flex min-h-0 flex-1 flex-col px-6 pt-2">
         <Outlet />

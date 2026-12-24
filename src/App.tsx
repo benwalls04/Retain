@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router";
 import { useSession } from "./api/queries.ts";
+import { AddCard, useNewCard } from "./screens/AddCard.tsx";
 import { Library } from "./screens/Library.tsx";
 import { Review } from "./screens/Review.tsx";
 import { Settings } from "./screens/Settings.tsx";
@@ -9,6 +10,7 @@ import { Layout } from "./ui/Layout.tsx";
 
 export function App() {
   const session = useSession();
+  const newCard = useNewCard();
 
   if (session.data === undefined) {
     // Counts rather than isError, which is false again while a retry runs.
@@ -40,6 +42,7 @@ export function App() {
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
+      <Route path="add" element={<AddCard newCard={newCard} />} />
     </Routes>
   );
 }
