@@ -1,0 +1,93 @@
+@import "tailwindcss";
+@import "@fontsource-variable/figtree";
+
+/* Colors, type and corner sizes from the approved mockup, .claude/docs/mockup.html. */
+
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#e6efef, #0e1b1b);
+  --ink: light-dark(#17302f, #e3efee);
+  --muted: light-dark(#4c6664, #9ab3b1);
+  --line: light-dark(#cddcda, #294040);
+  --card: light-dark(#fff, #182a2a);
+  --accent: light-dark(#17615c, #8ed0c8);
+  --on-accent: light-dark(#fff, #0b2a27);
+  --chip: light-dark(#d6e4e3, #213838);
+  --segment: light-dark(#fff, #3a5755);
+  --danger: light-dark(#b3261e, #f2a49c);
+  --on-danger: light-dark(#fff, #3b0d09);
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-page: var(--page);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-card: var(--card);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-chip: var(--chip);
+  --color-segment: var(--segment);
+  --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
+
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+
+  --text-*: initial;
+  --text-xs: 15px;
+  --text-sm: 16px;
+  --text-base: 18px;
+  --text-lg: 20px;
+  --text-xl: 24px;
+  --text-xl--line-height: 1.42;
+  --text-2xl: 26px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 1.28;
+  --text-4xl: 32px;
+
+  --radius-*: initial;
+  --radius-button: 18px;
+  --radius-field: 20px;
+  --radius-panel: 22px;
+  --radius-card: 30px;
+  --radius-sheet: 32px;
+  --radius-full: 9999px;
+}
+
+@layer base {
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font: 18px/1.4 var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+}
+
+@utility btn {
+  display: grid;
+  min-height: 60px;
+  flex: none;
+  cursor: pointer;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+@utility field {
+  border-radius: var(--radius-field);
+  background: var(--card);
+  padding: 18px 20px;
+}

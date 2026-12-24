@@ -1,0 +1,38 @@
+import { Hono } from "hono";
+import { InvalidCard } from "../shared/cards.ts";
+import { cards } from "./cards.ts";
+import { isPassword, requireSession, startSession } from "./session.ts";
+
+export const app = new Hono<{ Bindings: Env }>();
+
+// The only route in front of the sign-in check. Add every other route below it.
+app.post("/api/session", async (c) => {
+  if (!c.env.APP_PASSWORD) return c.json({ error: "The server has no password set" }, 503);
+  const body: unknown = await c.req.json().catch(() => null);
+  const password = (body as { password?: unknown } | null)?.password;
+  if (typeof password !== "string" || !(await isPassword(password, c.env.APP_PASSWORD))) {
+    return c.json({ error: "Wrong password" }, 401);
+  }
+  await startSession(c);
+  return c.body(null, 204);
+});
+
+app.use(requireSession);
+
+// The app calls this on opening, to learn whether it is signed in and to renew the cookie.
+app.get("/api/session", async (c) => {
+  await startSession(c);
+  return c.body(null, 204);
+});
+
+app.route("/api/cards", cards);
+
+app.notFound((c) => c.json({ error: "Not found" }, 404));
+
+app.onError((error, c) => {
+  if (error instanceof InvalidCard) return c.json({ error: error.message }, 400);
+  console.error(error);
+  return c.json({ error: "Something went wrong" }, 500);
+});
+
+export default app;

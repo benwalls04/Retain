@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "unicorn", "oxc", "jsx-a11y"],
+  "categories": { "correctness": "error" },
+  "rules": { "react/rules-of-hooks": "error", "react/exhaustive-deps": "error" },
+  "ignorePatterns": ["dist", "worker-configuration.d.ts", ".claude"]
+}

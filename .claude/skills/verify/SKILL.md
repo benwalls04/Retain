@@ -17,16 +17,50 @@ Edits may change how a check is run, never lower what counts as a pass. When a c
 
 ## Launch
 
-Not written yet: there is no app. The ticket that creates the app skeleton does the following, then replaces this paragraph:
+Run these from the repo root with Node 22.22 or later. Nothing needs a Cloudflare account.
 
-- Write the commands that install, configure, start and stop the app here, including the local D1 database and its sample data. Every run rebuilds the database from the committed migrations, so that migrations from other tickets are included.
-- Fill in Drive and Gotchas.
-- Give the user the setup script, environment variable names and network access to enter in the cloud environment settings at claude.ai/code.
+1. `npm ci`
+2. `npm run setup` writes the test password to `.dev.vars` if that file is missing, then deletes the local database and rebuilds it from `migrations/` with the cards in `seed/sample-cards.sql`. Run it before every check, with the app stopped.
+3. `npm run dev` in the background. The app and API are both at `http://localhost:5173`, ready once `curl -sf http://localhost:5173` succeeds.
+
+To check the production build instead, run `npm run preview`, which serves it at `http://localhost:4173` with the same database.
+
+Automated checks: `npm test` runs every test, `npm test -- test/cards.test.ts` runs one file, and `npm run check` type-checks and lints.
+
+To stop, run `npx playwright-cli close` and end the `npm run dev` process you started.
 
 ## Drive
 
-Not written yet. How to exercise the app once it is running: URLs, test accounts, browser or API tooling.
+The test password is `retain-local-test`.
+
+**Browser:** use Playwright CLI for every browser check. Its commands are in the `playwright-cli` skill; run them as `npx playwright-cli`. It runs without a window. To sign in and look around at phone size:
+
+```bash
+npx playwright-cli open http://localhost:5173
+npx playwright-cli resize 390 844
+npx playwright-cli fill "input[type=password]" retain-local-test --submit
+npx playwright-cli click "text=Library"
+npx playwright-cli snapshot
+npx playwright-cli screenshot --filename=.playwright-cli/library.png
+```
+
+Use `resize 1440 900` for a wide screen and `set-color-scheme dark` for dark. The screens are `/`, `/library` and `/settings`. Compare the look with `.claude/docs/mockup.html`.
+
+**API:** sign in with curl and keep the cookie:
+
+```bash
+curl -s -c /tmp/retain-cookie -H 'content-type: application/json' -d '{"password":"retain-local-test"}' http://localhost:5173/api/session
+curl -s -b /tmp/retain-cookie http://localhost:5173/api/cards
+```
+
+**Shared app functions:** the dev server serves the source, so the browser can call them directly: `npx playwright-cli eval "async () => (await import('/src/api/cards.ts')).loadCards('archived')"`.
+
+**Database:** `npx wrangler d1 execute retain --local --command "SELECT * FROM cards"`. Always pass `--local`. It works while the app runs.
 
 ## Gotchas
 
-None yet.
+- Port 5173 is fixed, and `npm run dev` fails if it is taken, so a check never runs against another checkout. When one is running, use `npm run dev -- --port 5174`.
+- Running `npm run setup` while the app is running leaves the app on the deleted database, and fails on Windows.
+- A signed-out page logs a 401 for `/api/session` in the browser console. That is expected.
+- In cloud sessions, Wrangler and the app warn about a proxy and may log refused connections to `workers.cloudflare.com` and `sparrow.cloudflare.com`. Both are harmless.
+- `@cloudflare/vite-plugin` stays on version 1. Version 2 ignores `wrangler.jsonc` and needs Cloudflare's separate `cf` tool.

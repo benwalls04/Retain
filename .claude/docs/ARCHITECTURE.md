@@ -34,6 +34,18 @@ One Cloudflare Worker serves the app's static files and a small API under `/api`
 
 - **Chosen:** Tailwind for styling. TanStack Query for loading and saving data, including refreshing when the app regains focus, so cards added on the laptop show up on the phone.
 
+### Hono for the API
+
+- **Chosen:** Hono, a small library for routing requests in a Worker, which also signs and checks cookies.
+- **Why:** one check can sit in front of every route, and later tickets add routes without extending code of our own.
+- **Rejected:** routing by hand, which each ticket would have to keep extending.
+
+### React Router for navigation
+
+- **Chosen:** React Router, used only to match addresses to screens. Data loading stays with TanStack Query.
+- **Why:** each screen has its own address, and reload and the back button work.
+- **Rejected:** our own small router, for the same reason as with the API.
+
 ### Cards are picked in the app
 
 - **Chosen:** the app loads all active cards and picks the next one in memory. The picking logic is plain TypeScript, separate from the screens.
@@ -57,7 +69,7 @@ One Cloudflare Worker serves the app's static files and a small API under `/api`
 
 ### One record per day for the goal and streak
 
-- **Chosen:** each day stores its number of reviews and the goal in force that day. The streak is the number of days in a row that the goal was met. It belongs to the day, never to a card.
+- **Chosen:** each day stores its number of reviews and the goal in force that day. The streak is the number of days in a row that the goal was met. It belongs to the day, never to a card. The current goal is in a settings table with a single row.
 - **Why:** the streak cannot be worked out from the cards' latest numbers, and saving the goal with the day means changing it later does not alter past days.
 
 ### Tags are paths on the card
@@ -68,7 +80,7 @@ One Cloudflare Worker serves the app's static files and a small API under `/api`
 
 ### Sign-in
 
-- **Chosen:** one long generated password, kept as a Worker secret. Signing in sets a long-lived, signed, HTTP-only cookie. One check in front of the whole API refuses any request without a valid cookie, except signing in. There are no accounts, so tables have no owner column.
+- **Chosen:** one long generated password, kept as a Worker secret. Signing in sets a long-lived, signed, HTTP-only cookie. Its signing key is derived from the password, so changing the password signs out every device. One check in front of the whole API refuses any request without a valid cookie, except signing in. There are no accounts, so tables have no owner column.
 - **Why:** the app is at a public address and has one user. A long random password cannot realistically be guessed, and needs no user table or password hashing.
 - **Rejected:** user accounts, because there is only one user. Emailed sign-in links, which can open in Safari instead of the home screen app.
 
@@ -86,6 +98,12 @@ The repo is public. Secrets, admin keys and card data never go in it.
 - Unit tests cover logic that can be quietly wrong: card picking, strength, streaks and nested tag matching.
 - Screens are checked by the `verify` skill in a real browser against a local database. There is no separate suite of screen tests.
 - iPhone-only behavior, such as the home screen install, is checked by the user.
+
+### Vitest runs the tests
+
+- **Chosen:** Vitest with `@cloudflare/vitest-plugin`, Cloudflare's add-on that runs tests inside the Workers runtime against a real local D1 database built from the migrations.
+- **Why:** API tests exercise the real SQL and sign-in check, with nothing mocked.
+- **Rejected:** plain Vitest with a mocked database, which would not catch a wrong query.
 
 ### Playwright CLI drives the browser
 

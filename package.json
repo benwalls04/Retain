@@ -1,0 +1,40 @@
+{
+  "name": "retain",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite build && vite preview",
+    "test": "vitest run",
+    "check": "wrangler types && tsc -p tsconfig.json && tsc -p tsconfig.worker.json && oxlint --deny-warnings"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "5.3.1",
+    "@tanstack/react-query": "5.108.9",
+    "hono": "5.0.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "8.5.5"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "1.72.4",
+    "@cloudflare/vitest-plugin": "1.13.2",
+    "@playwright/cli": "0.1.27",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "oxlint": "1.99.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2",
+    "wrangler": "4.176.1"
+  }
+}

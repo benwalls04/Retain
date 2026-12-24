@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "retain",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-17",
+  "send_metrics": false,
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*"]
+  },
+  "secrets": { "required": ["APP_PASSWORD"] },
+  "d1_databases": [
+    // The production database. Local commands use a file under .wrangler instead.
+    {
+      "binding": "DB",
+      "database_name": "retain",
+      "database_id": "0c8d90a1-7974-419b-887a-13af175f335a",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

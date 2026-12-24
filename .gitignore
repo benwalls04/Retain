@@ -1,1 +1,8 @@
+node_modules
+dist
 .env
+.dev.vars
+.wrangler
+# Playwright CLI output, which may hold the sign-in cookie
+.playwright-cli/
+worker-configuration.d.ts
