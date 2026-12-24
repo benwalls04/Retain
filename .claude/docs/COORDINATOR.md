@@ -25,6 +25,8 @@ This project builds Retain, in the `benwalls04/Retain` repository. The project c
 
 Answer threads' questions and approve their specs yourself, using `.claude/docs/VISION.md`, `.claude/docs/ARCHITECTURE.md`, the ticket and the user's earlier decisions. Take the thread's recommended answer unless it conflicts with one of those. Before approving a spec, check that it covers the ticket and stays within its scope.
 
+The thread decides when grilling is over, because answers often open new questions. End every reply to a round of questions with: "If these answers open any more questions, send the next round. Otherwise, send the spec."
+
 Bring these to the user, and wait for their answer:
 
 - anything that would change or contradict the vision or the architecture, including a new major library or service

@@ -25,7 +25,7 @@ A cloud machine can lose uncommitted files while it waits. Before ending any tur
 This applies when the session is a thread in a Claude project. The coordinator stands in for the user: wherever a skill says to ask, tell or wait for the user, end your turn with a message to the coordinator instead, and continue when it replies. Start that message with one of these words on its own line:
 
 - `QUESTION`: numbered questions in the grilling format, each with your recommended answer. Say which ones would change or contradict the vision or architecture, or need something only the user can do.
-- `SPEC`: the full spec, for approval. Point out anything in it that would change the vision or architecture, or delete or rewrite real data.
+- `SPEC`: the full spec, for approval, sent once the grilling frontier is empty. After each reply to a `QUESTION`, recompute the frontier: if it holds any question, send another `QUESTION`, even when the coordinator's reply asks for the spec. If it is empty, the coordinator's answers count as confirming the shared understanding, so go straight to the spec. Point out anything in it that would change the vision or architecture, or delete or rewrite real data.
 - `STOPPED`: why, and where the work stands.
 - `DONE`: the summary below.
 
