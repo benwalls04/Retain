@@ -77,3 +77,11 @@ export const leftInRun = (cards: Card[], filter: CardFilter, rated: ReadonlySet<
       (card) => card.state === "active" && !rated.has(card.id) && matchesFilter(card, filter),
     )
     .sort(byWeakness);
+
+/** Whether a card's latest rating was Forgot. Only Forgot leaves a reviewed card at strength 0. */
+export const isMissed = (card: Card): boolean =>
+  card.state === "active" && card.lastReviewedAt !== null && card.strength === 0;
+
+/** The missed cards, starting with the one missed longest ago. */
+export const missedCards = (cards: Card[]): Card[] =>
+  cards.filter(isMissed).sort((a, b) => a.lastReviewedAt! - b.lastReviewedAt!);

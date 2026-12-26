@@ -349,3 +349,141 @@ describe("a filtered review", () => {
     expect(session.getState()).toMatchObject({ celebration: 1, progress: { reviewCount: 2 } });
   });
 });
+
+describe("the missed cards", () => {
+  const cs = { ...noFilter, tags: ["cs"] };
+  const missedAgo = (id: string, days: number, tags: string[] = []) =>
+    makeCard(id, { lastReviewedAt: NOON - days * DAY, tags });
+  const known = (id: string, tags: string[] = []) =>
+    makeCard(id, { lastReviewedAt: NOON - 3 * DAY, strength: 2, tags });
+  const missed = () => session.getState().missed;
+
+  it("go round until each is right, with a forgotten one at the back", () => {
+    session.setCards([missedAgo("b", 2), known("k"), missedAgo("a", 5), makeCard("n")]);
+    expect(missed()).toBe(2);
+    session.showList("missed");
+    const seen: unknown[] = [];
+    for (const rating of ["forgot", "got-it", "forgot", "got-it"] as const) {
+      seen.push([current(), missed()]);
+      session.rate(rating);
+    }
+    expect(seen).toEqual([["a", 2], ["b", 2], ["a", 1], ["a", 1]]);
+    expect([current(), missed()]).toEqual([null, 0]);
+  });
+
+  it("show the only one again for a new turn", () => {
+    session.setCards([missedAgo("a", 1)]);
+    session.showList("missed");
+    const { turn } = session.getState();
+    session.rate("forgot");
+    expect(session.getState()).toMatchObject({ currentId: "a", turn: turn + 1 });
+  });
+
+  it("gain and lose cards rated in All, which still don't come back there", () => {
+    session.setCards([known("a"), missedAgo("b", 1)]);
+    session.rate("forgot");
+    expect([current(), missed()]).toEqual(["b", 2]);
+    session.rate("got-it");
+    expect([current(), missed()]).toEqual([null, 1]);
+    session.showList("missed");
+    expect(current()).toBe("a");
+  });
+
+  it("keep the card on screen through a refresh, unless it was got right or is gone", () => {
+    session.setCards([missedAgo("a", 3), missedAgo("b", 2), missedAgo("c", 1)]);
+    session.showList("missed");
+    session.setCards([missedAgo("older", 9), missedAgo("a", 3), missedAgo("b", 2)]);
+    expect([current(), missed()]).toEqual(["a", 3]);
+    session.setCards([known("a"), missedAgo("b", 2), missedAgo("c", 1)]);
+    expect([current(), missed()]).toEqual(["b", 2]);
+    session.setCards([known("a"), { ...missedAgo("b", 2), state: "archived" }, missedAgo("c", 1)]);
+    expect([current(), missed()]).toEqual(["c", 1]);
+  });
+
+  it("return to All's card, and keep alternating", () => {
+    session.setCards([known("o1"), makeCard("n1"), makeCard("n2"), missedAgo("m", 1)]);
+    expect(current()).toBe("n1");
+    session.showList("missed");
+    session.rate("got-it");
+    session.showList("all");
+    expect(rateAll()).toEqual(["n1", "o1", "n2"]);
+  });
+
+  it("move All on when its card was rated or is gone", () => {
+    const cards = [missedAgo("a", 1), known("b"), known("c")];
+    session.setCards(cards);
+    expect(current()).toBe("a");
+    session.showList("missed");
+    session.rate("forgot");
+    session.showList("all");
+    expect(current()).toBe("b");
+    session.showList("missed");
+    session.setCards(cards.filter(({ id }) => id !== "b"));
+    session.showList("all");
+    expect(rateAll()).toEqual(["c"]);
+  });
+
+  it("don't come up twice in a row in All after Go again", () => {
+    session.setCards([known("a"), missedAgo("b", 1)]);
+    rateAll();
+    session.goAgain();
+    session.rate("forgot");
+    session.rate("forgot");
+    session.showList("missed");
+    // Both were just forgotten, a first. All was waiting with a.
+    session.rate("forgot");
+    session.showList("all");
+    expect(current()).toBe("b");
+  });
+
+  it("count as done in a filtered review, which goes on where it was", () => {
+    session.setCards([
+      missedAgo("a", 3, ["cs"]),
+      missedAgo("b", 2, ["cs"]),
+      known("c", ["cs"]),
+      missedAgo("other", 9),
+    ]);
+    session.applyFilter(cs);
+    expect([current(), missed()]).toEqual(["a", 3]);
+    session.showList("missed");
+    session.rate("got-it");
+    session.showList("all");
+    expect([current(), session.getState().left]).toEqual(["a", 3]);
+    session.showList("missed");
+    session.rate("forgot");
+    session.rate("forgot");
+    session.showList("all");
+    expect([current(), session.getState().left]).toEqual(["c", 1]);
+    session.applyFilter(noFilter);
+    expect(rateAll()).toEqual(["c"]);
+  });
+
+  it("don't count toward a filtered review they don't match", () => {
+    session.setCards([missedAgo("a", 1)]);
+    session.applyFilter(cs);
+    session.showList("missed");
+    session.rate("got-it");
+    session.showList("all");
+    expect(session.getState()).toMatchObject({ currentId: null, finished: false });
+  });
+
+  it("stay on screen when All's filter goes away with its tag", () => {
+    session.setCards([known("endless"), missedAgo("a", 3, ["cs"]), missedAgo("b", 2)]);
+    session.applyFilter(cs);
+    session.showList("missed");
+    const { turn } = session.getState();
+    session.updateFilter(() => noFilter);
+    expect(session.getState()).toMatchObject({ currentId: "a", turn, filter: noFilter });
+    session.showList("all");
+    expect(current()).toBe("endless");
+  });
+
+  it("count toward the goal and celebrate it", () => {
+    session.setProgress({ day: "2026-12-23", goal: 2, reviewCount: 0, earlierStreak: 0 });
+    session.setCards([missedAgo("a", 1)]);
+    session.showList("missed");
+    session.rate("forgot");
+    session.rate("got-it");
+    expect(session.getState()).toMatchObject({ celebration: 1, progress: { reviewCount: 2 } });
+  });
+});

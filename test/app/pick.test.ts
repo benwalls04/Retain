@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Card } from "../../shared/cards.ts";
 import { noFilter } from "../../src/filters.ts";
-import { leftInRun, oddsOf, pickCard, type PickOptions } from "../../src/review/pick.ts";
+import { leftInRun, missedCards, oddsOf, pickCard, type PickOptions } from "../../src/review/pick.ts";
 import { DAY, makeCard, NOON } from "./helpers.ts";
 
 const older = (id: string, daysAgo: number, changes: Partial<Card> = {}) =>
@@ -143,5 +143,19 @@ describe("a filtered review", () => {
       "weak",
       "strong",
     ]);
+  });
+});
+
+describe("the missed cards", () => {
+  it("are the active, reviewed ones with no strength, missed longest ago first", () => {
+    const cards = [
+      older("yesterday", 1),
+      makeCard("new"),
+      older("today", 0, { priority: "high" }),
+      older("known", 5, { strength: 1 }),
+      older("long ago", 400, { priority: "low" }),
+      older("archived", 9, { state: "archived" }),
+    ];
+    expect(missedCards(cards).map(({ id }) => id)).toEqual(["long ago", "yesterday", "today"]);
   });
 });

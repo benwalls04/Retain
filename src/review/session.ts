@@ -1,10 +1,16 @@
 import type { Card } from "../../shared/cards.ts";
 import { streakOf, type Progress } from "../../shared/goal.ts";
 import { dayOf, nextStrength, type Rating, type Review } from "../../shared/review.ts";
-import { isFiltering, noFilter, type CardFilter } from "../filters.ts";
-import { leftInRun, pickCard } from "./pick.ts";
+import { isFiltering, matchesFilter, noFilter, type CardFilter } from "../filters.ts";
+import { isMissed, leftInRun, missedCards, pickCard } from "./pick.ts";
+
+/** The two sides of Review: the endless or filtered review, and the cards last rated Forgot. */
+export type ReviewList = "all" | "missed";
 
 export interface ReviewState {
+  list: ReviewList;
+  /** How many cards are missed, with the one on screen. */
+  missed: number;
   /** The card on screen, or null when none are left. */
   currentId: string | null;
   /** Goes up with every pick, so the same card shown again counts as a new turn. */
@@ -35,9 +41,11 @@ export interface DayProgress extends Progress {
  */
 export type SendReview = (cardId: string, review: Review) => Promise<number | undefined>;
 
-/** The endless review, and any filtered review that interrupts it. It outlives the screen, so leaving and returning keeps its place. */
+/** The endless review, any filtered review that interrupts it, and the missed cards. It outlives the screen, so leaving and returning keeps its place. */
 export class ReviewSession {
   #state: ReviewState = {
+    list: "all",
+    missed: 0,
     currentId: null,
     turn: 0,
     filter: noFilter,
@@ -60,6 +68,8 @@ export class ReviewSession {
   #runRated = new Set<string>();
   /** The endless review's card to return to after filtering, unless it is rated meanwhile. */
   #endlessId: string | null = null;
+  /** The card to return to in All while Missed is shown, unless it is rated meanwhile. */
+  #allId: string | null = null;
   readonly #queue: { cardId: string; review: Review }[] = [];
   #sending = false;
   /** Progress as saved on the server, without the waiting ratings. */
@@ -91,7 +101,16 @@ export class ReviewSession {
         : card;
     });
     if (!this.#current()) this.#pick();
-    else this.#update({ left: this.#countLeft() });
+    else this.#update({ left: this.#countLeft(), missed: missedCards(this.#cards).length });
+  }
+
+  /** Switches between All and Missed. All keeps its place. */
+  showList(list: ReviewList): void {
+    if (list === this.#state.list) return;
+    if (list === "missed") this.#allId = this.#state.currentId;
+    this.#update({ list, currentId: null });
+    if (list === "all") this.#returnTo(this.#allId);
+    else this.#pick();
   }
 
   /**
@@ -104,13 +123,7 @@ export class ReviewSession {
     if (!wasFiltering) this.#endlessId = this.#state.currentId;
     this.#runRated = new Set();
     this.#update({ filter, run: this.#state.run + 1, currentId: null });
-    const endless = isFiltering(filter) ? undefined : this.#activeCard(this.#endlessId);
-    if (endless) {
-      this.#lastId = endless.id;
-      this.#show(endless);
-    } else {
-      this.#pick();
-    }
+    this.#returnTo(isFiltering(filter) ? null : this.#endlessId);
   }
 
   /** Follows a renamed or deleted tag, without starting over unless nothing is left to filter by. */
@@ -118,8 +131,16 @@ export class ReviewSession {
     const { filter } = this.#state;
     if (!isFiltering(filter)) return;
     const changed = change(filter);
-    if (isFiltering(changed)) this.#update({ filter: changed });
-    else this.applyFilter(changed);
+    if (isFiltering(changed)) {
+      this.#update({ filter: changed });
+    } else if (this.#state.list === "missed") {
+      // Only All's place changes, not the card on screen.
+      this.#allId = this.#endlessId;
+      this.#runRated = new Set();
+      this.#update({ filter: changed, run: this.#state.run + 1 });
+    } else {
+      this.applyFilter(changed);
+    }
   }
 
   /** Takes freshly loaded progress. */
@@ -144,11 +165,14 @@ export class ReviewSession {
     this.#cards = this.#cards.map((each) => (each === card ? { ...card, ...rated } : each));
     this.#queue.push({ cardId: card.id, review: { rating, reviewedAt, day: dayOf(reviewedAt) } });
     this.#countRating(dayOf(reviewedAt));
-    if (isFiltering(this.#state.filter)) {
+    const { filter, list } = this.#state;
+    // In All, the card on screen belongs to the run even when an edit stopped it from matching.
+    if (isFiltering(filter) && (list === "all" || matchesFilter(card, filter))) {
       this.#runRated.add(card.id);
-      this.#lastId = card.id;
-      if (card.id === this.#endlessId) this.#endlessId = null;
     }
+    this.#lastId = card.id;
+    if (card.id === this.#endlessId) this.#endlessId = null;
+    if (card.id === this.#allId) this.#allId = null;
     this.#pick();
     void this.sendWaiting();
   }
@@ -221,7 +245,9 @@ export class ReviewSession {
   }
 
   #current(): Card | undefined {
-    return this.#activeCard(this.#state.currentId);
+    const card = this.#activeCard(this.#state.currentId);
+    // Getting a card right on another device takes it out of Missed.
+    return card && this.#state.list === "missed" && !isMissed(card) ? undefined : card;
   }
 
   #activeCard(id: string | null): Card | undefined {
@@ -245,10 +271,23 @@ export class ReviewSession {
   #show(card: Card | undefined): void {
     const { turn } = this.#state;
     this.#update({ currentId: card?.id ?? null, turn: card ? turn + 1 : turn });
-    this.#update({ left: this.#countLeft(), finished: !card && this.#runRated.size > 0 });
+    this.#update({
+      left: this.#countLeft(),
+      finished: !card && this.#runRated.size > 0,
+      missed: missedCards(this.#cards).length,
+    });
+  }
+
+  /** Shows a card that was interrupted, or the next one if it was rated or is gone. */
+  #returnTo(id: string | null): void {
+    const card = this.#activeCard(id);
+    if (!card) return this.#pick();
+    this.#lastId = card.id;
+    this.#show(card);
   }
 
   #pick(): void {
+    if (this.#state.list === "missed") return this.#show(missedCards(this.#cards)[0]);
     if (isFiltering(this.#state.filter)) return this.#show(this.#leftInRun()[0]);
     const now = this.now();
     const card = pickCard(this.#cards, {

@@ -4,8 +4,10 @@ import { isFiltering, shortName, type CardFilter } from "../filters.ts";
 import { priorities } from "../ui/priorities.ts";
 import { Icon } from "../ui/Icon.tsx";
 import { GoalBar } from "./GoalBar.tsx";
+import type { ReviewList } from "./session.ts";
 
 interface ReviewBarProps {
+  list: ReviewList;
   progress?: Progress;
   filter: CardFilter;
   /** How many cards the filtered review has left. */
@@ -16,10 +18,10 @@ interface ReviewBarProps {
   onChangeFilter: (filter: CardFilter) => void;
 }
 
-/** The row above the card: the daily goal, or what the review is narrowed to. */
+/** The row above the card: the daily goal, or what the review is narrowed to. Missed has only the goal. */
 export function ReviewBar(props: ReviewBarProps) {
-  const { progress, filter, left, run, onOpenFilter, onChangeFilter } = props;
-  const filtering = isFiltering(filter);
+  const { list, progress, filter, left, run, onOpenFilter, onChangeFilter } = props;
+  const filtering = list === "all" && isFiltering(filter);
   return (
     <div className="-mt-1.5 mb-3 flex h-[38px] flex-none items-center gap-3 text-xs">
       {filtering ? (
@@ -32,16 +34,18 @@ export function ReviewBar(props: ReviewBarProps) {
       ) : (
         <span className="flex-1" />
       )}
-      <button
-        // A new button for each run doesn't have the focus, so Space flips the card again.
-        key={run}
-        type="button"
-        aria-label={filtering ? "Filter, on" : "Filter"}
-        className="-mr-[11px] -ml-2 grid size-11 flex-none cursor-pointer place-items-center"
-        onClick={onOpenFilter}
-      >
-        <Icon name="filter" />
-      </button>
+      {list === "all" && (
+        <button
+          // A new button for each run doesn't have the focus, so Space flips the card again.
+          key={run}
+          type="button"
+          aria-label={filtering ? "Filter, on" : "Filter"}
+          className="-mr-[11px] -ml-2 grid size-11 flex-none cursor-pointer place-items-center"
+          onClick={onOpenFilter}
+        >
+          <Icon name="filter" />
+        </button>
+      )}
     </div>
   );
 }

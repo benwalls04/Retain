@@ -6,10 +6,12 @@ import { FlipCard } from "../review/FlipCard.tsx";
 import { GoalCard } from "../review/GoalCard.tsx";
 import { ReviewBar } from "../review/ReviewBar.tsx";
 import { useReviewSession } from "../review/ReviewProvider.tsx";
+import type { ReviewList } from "../review/session.ts";
 import { useProgress } from "../review/useProgress.ts";
 import { CardsProblem } from "../ui/CardsProblem.tsx";
 import { FilterSheet } from "../ui/FilterSheet.tsx";
 import { Message } from "../ui/Message.tsx";
+import { Segments, type Choice } from "../ui/Segments.tsx";
 import type { EditDraft } from "./EditCardScreen.tsx";
 
 /** What to keep while a card is edited during review. Used above the screens. */
@@ -36,7 +38,7 @@ function ReviewStream({ edit }: { edit: ReviewEdit }) {
   const navigate = useNavigate();
   const session = useReviewSession();
   const state = useSyncExternalStore(session.subscribe, session.getState);
-  const { currentId, turn, filter, saveFailed, celebration } = state;
+  const { list, missed, currentId, turn, filter, saveFailed, celebration } = state;
   /** The sheet's choices while it is open. They apply when it closes. */
   const [choices, setChoices] = useState<CardFilter | null>(null);
   const { progress } = useProgress();
@@ -71,10 +73,26 @@ function ReviewStream({ edit }: { edit: ReviewEdit }) {
     if (restart || !isSameFilter(chosen, filter)) session.applyFilter(chosen);
   };
 
+  const lists: Choice<ReviewList>[] = [
+    { value: "all", name: "All" },
+    { value: "missed", name: "Missed", count: missed || undefined },
+  ];
+
   return (
     <>
-      {cards.length > 0 && (
+      <div className="mb-3 flex-none">
+        <Segments
+          label="Cards to review"
+          group="list"
+          choices={lists}
+          value={list}
+          onChange={(chosen) => session.showList(chosen)}
+          releaseFocus
+        />
+      </div>
+      {(cards.length > 0 || list === "missed") && (
         <ReviewBar
+          list={list}
           progress={progress}
           filter={filter}
           left={state.left}
@@ -111,6 +129,15 @@ function ReviewStream({ edit }: { edit: ReviewEdit }) {
             void navigate(`/edit/${encodeURIComponent(card.id)}`);
           }}
         />
+      ) : list === "missed" ? (
+        currentId === null && (
+          <Message
+            key="missed"
+            text="No missed cards"
+            detail="Cards you forget show up here until you get them right."
+            action={{ label: "Review all cards", onClick: () => session.showList("all") }}
+          />
+        )
       ) : cards.length === 0 ? (
         <Message text="No cards yet" />
       ) : (

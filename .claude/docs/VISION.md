@@ -46,8 +46,9 @@ There are three screens, Review, Library and Settings, plus a form for adding ca
 - The unfiltered review is an endless stream that I can leave at any time.
 - Cards are picked at random, weighted by priority, time since last seen, and how well I knew the card. There are no due dates and no backlog.
 - New cards come first until they have been reviewed once, oldest first. While new cards are waiting, they alternate with older ones so they don't take over.
-- A rated card does not come back the same day. A forgotten card becomes more likely on later days.
+- In All, a rated card does not come back the same day. A forgotten card becomes more likely on later days.
 - When no cards are left for the day, the app says so and offers **Go again**, which allows repeats.
+- **All** and **Missed** switch between this stream and the cards I forgot. A card stays in Missed until I rate it Got it, however long that takes. Missed starts with the card I missed longest ago, and one I forget again goes to the back of the line. Ratings there count the same.
 - An edit icon on the card lets me fix it in place. I can also archive or delete a card during review.
 
 ### Filtered review
@@ -101,7 +102,6 @@ Details of V2 are left for when it starts.
 
 In no particular order, with details still to be decided:
 
-- **Forgotten today**: a tab with the cards I forgot today. A card leaves when I get it right and stays when I forget it, so I can cycle until none are left.
 - Reviewing and adding cards offline
 - Exporting all cards to a plain file
 - Stats
