@@ -46,6 +46,8 @@ npx playwright-cli screenshot --filename=.playwright-cli/library.png
 
 `resize` alone still acts as a laptop with a mouse. The forms behave differently under a finger, so check those with `open --device="iPhone 15"` and tap with `npx playwright-cli run-code "async page => page.getByLabel('Choose tag').tap()"`, because `click` still acts as a mouse.
 
+To drag with a finger, such as swiping a card, open a session in `run-code` with `page.context().newCDPSession(page)` and send `Input.dispatchTouchEvent` with `touchStart`, several `touchMove` and `touchEnd`. Playwright's `mouse` only drags as a mouse.
+
 The tag tree's checkboxes are drawn over hidden ones, so tick a tag by clicking its text.
 
 Use `resize 1440 900` for a wide screen and `set-color-scheme dark` for dark. The screens are `/`, `/library`, `/settings`, the add form, `/add`, and the edit form, `/library/<card-id>`, or `/edit/<card-id>` from review. Compare the look with `.claude/docs/mockup.html`.

@@ -102,7 +102,10 @@ function ReviewStream({ edit }: { edit: ReviewEdit }) {
           key={turn}
           card={card}
           startFlipped={turn === flippedTurn}
-          onRate={(rating) => session.rate(rating)}
+          onRate={(rating) => {
+            // A swiped card rates a moment after it is let go, and may have been replaced by then.
+            if (session.getState().turn === turn) session.rate(rating);
+          }}
           onEdit={(flipped) => {
             setFlippedTurn(flipped ? turn : null);
             void navigate(`/edit/${encodeURIComponent(card.id)}`);

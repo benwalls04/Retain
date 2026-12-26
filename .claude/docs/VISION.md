@@ -42,6 +42,7 @@ There are three screens, Review, Library and Settings, plus a form for adding ca
 ### Review
 
 - I flip a card, then rate it **Forgot** or **Got it**.
+- Swiping the back of a card also rates it, right for Got it and left for Forgot.
 - The unfiltered review is an endless stream that I can leave at any time.
 - Cards are picked at random, weighted by priority, time since last seen, and how well I knew the card. There are no due dates and no backlog.
 - New cards come first until they have been reviewed once, oldest first. While new cards are waiting, they alternate with older ones so they don't take over.
