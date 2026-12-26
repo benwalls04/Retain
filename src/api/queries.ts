@@ -137,8 +137,11 @@ export interface TagChange {
   name?: string;
 }
 
+/** What to do after a tag was renamed or deleted. `before` holds the tags from before that. */
+export type OnTagMoved = (moves: TagMoves, change: TagChange, before: string[]) => void;
+
 /** Renames or deletes a tag. `onMoved` is called even if the user has left the screen by then. */
-export function useChangeTag(onMoved: (moves: TagMoves, change: TagChange) => void) {
+export function useChangeTag(onMoved: OnTagMoved) {
   const queryClient = useQueryClient();
   const reload = () => {
     void queryClient.invalidateQueries({ queryKey: tagsKey });
@@ -147,7 +150,9 @@ export function useChangeTag(onMoved: (moves: TagMoves, change: TagChange) => vo
   return useMutation({
     mutationFn: ({ tag, name }: TagChange) =>
       name === undefined ? deleteTag(tag) : renameTag(tag, name),
-    onSuccess: (moves, change) => {
+    // Read before the change, because a refresh can bring in the new tags ahead of the answer.
+    onMutate: () => queryClient.getQueryData<string[]>(tagsKey) ?? [],
+    onSuccess: (moves, change, before) => {
       queryClient.setQueryData<string[]>(
         tagsKey,
         (tags) => tags && withParents(moveTags(tags, moves)),
@@ -155,7 +160,7 @@ export function useChangeTag(onMoved: (moves: TagMoves, change: TagChange) => vo
       queryClient.setQueriesData<Card[]>({ queryKey: cardsKey }, (cards) =>
         cards?.map((card) => ({ ...card, tags: moveTags(card.tags, moves) })),
       );
-      onMoved(moves, change);
+      onMoved(moves, change, before);
       reload();
     },
     // The change may have been saved even though the answer was lost.

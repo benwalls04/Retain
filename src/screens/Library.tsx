@@ -2,8 +2,9 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { Card } from "../../shared/cards.ts";
 import { showPath, type TagMoves } from "../../shared/tags.ts";
-import { useCards, useChangeTag, useTags, type TagChange } from "../api/queries.ts";
+import { useCards, useChangeTag, useTags, type OnTagMoved } from "../api/queries.ts";
 import { followTags, isFiltering, matchesFilter, matchesSearch, noFilter } from "../filters.ts";
+import { followExpanded } from "../tagTree.ts";
 import { CardsProblem } from "../ui/CardsProblem.tsx";
 import { FilterSheet } from "../ui/FilterSheet.tsx";
 import { Icon } from "../ui/Icon.tsx";
@@ -31,13 +32,10 @@ export function useLibraryView() {
   const tagScrollRef = useRef(0);
   const [draft, setDraft] = useState<EditDraft>(null);
 
-  /** Keeps the filter and the open tags right after a tag was renamed or deleted. */
-  const follow = (moves: TagMoves, deleted?: string) => {
+  /** Keeps the filter and the expanded tags right after a tag was renamed or deleted. */
+  const follow = (moves: TagMoves, before: string[], deleted?: string) => {
     setFilter((current) => ({ ...current, tags: followTags(current.tags, moves, deleted) }));
-    setExpanded((current) => [
-      ...current.filter((tag) => tag === ""),
-      ...followTags(current, moves, deleted),
-    ]);
+    setExpanded((current) => followExpanded(current, moves, before, deleted));
   };
 
   return {
@@ -62,7 +60,7 @@ export type LibraryView = ReturnType<typeof useLibraryView>;
 interface LibraryProps {
   view: LibraryView;
   /** Called after a tag was renamed or deleted, even if the user has left by then. */
-  onTagMoved: (moves: TagMoves, change: TagChange) => void;
+  onTagMoved: OnTagMoved;
 }
 
 export function Library({ view, onTagMoved }: LibraryProps) {

@@ -1,6 +1,5 @@
 import { Navigate, Route, Routes } from "react-router";
-import type { TagMoves } from "../shared/tags.ts";
-import { useSession, type TagChange } from "./api/queries.ts";
+import { useSession, type OnTagMoved } from "./api/queries.ts";
 import { followTags } from "./filters.ts";
 import { useReviewSession } from "./review/ReviewProvider.tsx";
 import { AddCard, useNewCard } from "./screens/AddCard.tsx";
@@ -21,9 +20,9 @@ export function App() {
   const reviewSession = useReviewSession();
 
   /** What was chosen before a tag was renamed or deleted moves along with it. */
-  const followTag = (moves: TagMoves, { tag, name }: TagChange) => {
+  const followTag: OnTagMoved = (moves, { tag, name }, before) => {
     const deleted = name === undefined ? tag : undefined;
-    libraryView.follow(moves, deleted);
+    libraryView.follow(moves, before, deleted);
     newCard.followTags(moves);
     reviewSession.updateFilter((filter) => ({
       ...filter,

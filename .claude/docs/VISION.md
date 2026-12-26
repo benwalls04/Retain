@@ -66,7 +66,7 @@ There are three screens, Review, Library and Settings, plus a form for adding ca
 
 - A list of all cards, with text search and filters for tag, priority and state.
 - I can edit, archive, unarchive or delete any card here.
-- A tag page shows the tree. A tag opens to show its cards, and can be renamed or deleted.
+- A tag page shows the tree. It starts with the top-level tags, and a tag opens to show the tags inside it, never cards. Tags can be renamed or deleted there.
 - Deleting a tag never deletes a card. Its cards and the tags inside it move up one level.
 - This is the only place archived cards appear.
 

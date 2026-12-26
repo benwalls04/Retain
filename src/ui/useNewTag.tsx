@@ -68,5 +68,5 @@ export function useNewTag(onAdded: (tag: string) => void) {
       />
     );
 
-  return { parent: box?.parent ?? null, toggle, close, submit, rowUnder };
+  return { parent: box?.parent ?? null, isAdding: addTag.isPending, toggle, close, submit, rowUnder };
 }

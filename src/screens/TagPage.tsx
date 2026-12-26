@@ -1,10 +1,18 @@
-import { Fragment, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { Link } from "react-router";
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from "react";
 import type { Card } from "../../shared/cards.ts";
 import {
   cleanName,
   deleteMoves,
   depthOf,
+  isWithinTag,
   lastLevel,
   MAX_LEVELS,
   parentOf,
@@ -12,6 +20,7 @@ import {
 } from "../../shared/tags.ts";
 import { ApiError } from "../api/client.ts";
 import type { useChangeTag } from "../api/queries.ts";
+import { visibleTags } from "../tagTree.ts";
 import { Icon } from "../ui/Icon.tsx";
 import { Sheet } from "../ui/Sheet.tsx";
 import { NameRow, TreeRow } from "../ui/TagTree.tsx";
@@ -21,9 +30,9 @@ interface TagPageProps {
   cards: Card[];
   tags: string[];
   changeTag: ReturnType<typeof useChangeTag>;
-  /** The tags whose cards show, with "" for "All cards". */
+  /** The tags that show the tags inside them. */
   expanded: string[];
-  setExpanded: (tags: string[]) => void;
+  setExpanded: Dispatch<SetStateAction<string[]>>;
   scrollRef: RefObject<number>;
 }
 
@@ -34,7 +43,11 @@ export function TagPage(props: TagPageProps) {
   const [renaming, setRenaming] = useState<{ tag: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
-  const newTag = useNewTag(setAdded);
+  const newTag = useNewTag((tag) => {
+    const parent = parentOf(tag);
+    if (parent !== "") setExpanded((current) => [...new Set([...current, parent])]);
+    setAdded(tag);
+  });
 
   useLayoutEffect(() => {
     scroller.current!.scrollTop = scrollRef.current;
@@ -76,10 +89,25 @@ export function TagPage(props: TagPageProps) {
     changeTag.mutate({ tag }, { onSuccess: () => setRenaming(null) });
   };
 
-  const toggle = (tag: string) =>
-    setExpanded(
-      expanded.includes(tag) ? expanded.filter((other) => other !== tag) : [...expanded, tag],
+  const toggle = (tag: string) => {
+    if (expanded.includes(tag)) {
+      const hides = (other: string) => other !== tag && isWithinTag(other, tag);
+      // A name box is also where a failure shows, so it stays while its change is being saved.
+      if (renaming && hides(renaming.tag)) {
+        if (changeTag.isPending) return;
+        setRenaming(null);
+      }
+      if (newTag.parent !== null && hides(newTag.parent)) {
+        if (newTag.isAdding) return;
+        newTag.close();
+      }
+    }
+    // Otherwise the page would scroll to it whenever it shows again.
+    setAdded(null);
+    setExpanded((current) =>
+      current.includes(tag) ? current.filter((other) => other !== tag) : [...current, tag],
     );
+  };
 
   const typing = renaming !== null || newTag.parent !== null;
 
@@ -98,9 +126,7 @@ export function TagPage(props: TagPageProps) {
         }}
       >
         <ul aria-label="Tags">
-          {["", ...tags].map((tag) => {
-            const own = cardsOn(cards, tag);
-            const open = own.length > 0 && expanded.includes(tag);
+          {["", ...visibleTags(tags, expanded)].map((tag) => {
             const depth = depthOf(tag);
             return (
               <Fragment key={tag}>
@@ -142,43 +168,41 @@ export function TagPage(props: TagPageProps) {
                   </>
                 ) : (
                   <TreeRow depth={depth} reveal={tag === added}>
-                    <TagName tag={tag} open={open} onToggle={own.length > 0 && (() => toggle(tag))} />
                     {tag === "" ? (
-                      <button
-                        type="button"
-                        aria-label="Add a tag"
-                        className="grid size-11 flex-none cursor-pointer place-items-center text-accent"
-                        onClick={() => add("")}
-                      >
-                        <Icon name="plus" />
-                      </button>
+                      <>
+                        <span className={`${nameClass} font-semibold`}>
+                          <span className="w-[22px] flex-none" />
+                          All cards
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="Add a tag"
+                          className="grid size-11 flex-none cursor-pointer place-items-center text-accent"
+                          onClick={() => add("")}
+                        >
+                          <Icon name="plus" />
+                        </button>
+                      </>
                     ) : (
-                      <button
-                        type="button"
-                        aria-label={`Edit ${showPath(tag)}`}
-                        className="grid size-11 flex-none cursor-pointer place-items-center text-muted"
-                        onClick={() => edit(tag)}
-                      >
-                        <Icon name="edit" />
-                      </button>
+                      <>
+                        <TagName
+                          tag={tag}
+                          open={expanded.includes(tag)}
+                          onToggle={() => toggle(tag)}
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Edit ${showPath(tag)}`}
+                          className="grid size-11 flex-none cursor-pointer place-items-center text-muted"
+                          onClick={() => edit(tag)}
+                        >
+                          <Icon name="edit" />
+                        </button>
+                      </>
                     )}
                   </TreeRow>
                 )}
                 {newTag.rowUnder(tag)}
-                {open &&
-                  own.map((card) => (
-                    <TreeRow key={card.id} depth={depth}>
-                      <Link
-                        to={`/library/${encodeURIComponent(card.id)}`}
-                        className="flex min-h-11 flex-1 items-center py-1 pr-2 pl-8 text-xs wrap-anywhere text-muted"
-                      >
-                        <span>
-                          {card.front}
-                          {card.state === "archived" && " · Archived"}
-                        </span>
-                      </Link>
-                    </TreeRow>
-                  ))}
               </Fragment>
             );
           })}
@@ -197,47 +221,29 @@ export function TagPage(props: TagPageProps) {
   );
 }
 
-/** The cards directly on a tag, or without one for "", newest first and archived ones last. */
-function cardsOn(cards: Card[], tag: string): Card[] {
-  const own = cards
-    .filter((card) => (tag === "" ? card.tags.length === 0 : card.tags.includes(tag)))
-    .reverse();
-  return [
-    ...own.filter(({ state }) => state !== "archived"),
-    ...own.filter(({ state }) => state === "archived"),
-  ];
-}
+const nameClass =
+  "flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 text-left wrap-anywhere";
 
 interface TagNameProps {
   tag: string;
   open: boolean;
-  /** Shows or hides the tag's cards. False when it has none. */
-  onToggle: (() => void) | false;
+  /** Shows or hides the tags inside it. */
+  onToggle: () => void;
 }
 
 function TagName({ tag, open, onToggle }: TagNameProps) {
-  const name = tag === "" ? "All cards" : lastLevel(tag);
-  const className = `flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 text-left wrap-anywhere ${tag === "" ? "font-semibold" : ""}`;
-  if (!onToggle) {
-    return (
-      <span className={className}>
-        <span className="w-[22px] flex-none" />
-        {name}
-      </span>
-    );
-  }
   return (
     <button
       type="button"
       aria-label={showPath(tag)}
       aria-expanded={open}
-      className={`${className} cursor-pointer`}
+      className={`${nameClass} cursor-pointer`}
       onClick={onToggle}
     >
       <span className="grid w-[22px] flex-none place-items-center text-muted">
         <Icon name="go" className={`size-5 ${open ? "rotate-90" : ""}`} />
       </span>
-      {name}
+      {lastLevel(tag)}
     </button>
   );
 }
@@ -253,7 +259,7 @@ interface DeleteSheetProps {
 }
 
 function DeleteSheet({ tag, cards, tags, onDelete, onClose }: DeleteSheetProps) {
-  const own = cardsOn(cards, tag).length;
+  const own = cards.filter((card) => card.tags.includes(tag)).length;
   const children = tags.filter((other) => parentOf(other) === tag);
   const parent = parentOf(tag);
   const moved = new Map(deleteMoves(tags, tag));
