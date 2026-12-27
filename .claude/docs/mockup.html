@@ -121,7 +121,7 @@ const draft=(d,o={})=>`<div class="dr" data-id="${d.id}">
 <div class="seg sm">${['Low','Medium','High'].map(p=>`<div class="${p===d.p?'on':''}" data-a="pri" data-p="${p}">${p}</div>`).join('')}</div>
 ${o.fail?'<div class="er x sb" style="margin-top:12px">Can’t save.<b>Try again</b></div>':''}
 <div class="x sb ac"><span class="del" data-a="discard">Discard</span><span class="ap ${o.bad?'off':''}" data-a="approve">Approve</span></div></div>`;
-const drafts=(ds,o={},over='')=>`${nav('Library',ds.length)}<div class="main">${sides('Drafts',ds.length)}${ds.length?`<div class="ls">${ds.map((d,n)=>draft(d,n?{live:o.live}:o)).join('')}</div>`:`<div class="mid"><div style="text-align:center">No drafts<div class="m" style="font-size:18px;font-weight:400;max-width:270px;margin-top:6px">Cards you ask Claude for wait here until you approve them.</div></div></div>`}</div>${over}`;
+const drafts=(ds,o={},over='')=>`${nav('Library',ds.length)}<div class="main">${sides('Drafts',ds.length)}<b class="y x" style="flex:none;height:44px;gap:10px;margin:0 0 8px;font-weight:600">${i('plus')}New draft</b>${ds.length?`<div class="ls">${ds.map((d,n)=>draft(d,n?{live:o.live}:o)).join('')}</div>`:`<div class="mid"><div style="text-align:center">No drafts<div class="m" style="font-size:18px;font-weight:400;max-width:270px;margin-top:6px">Drafts wait here until you approve them.</div></div></div>`}</div>${over}`;
 const toast='<div class="toast">Discarded<b data-a="undo">Undo</b></div>';
 const paths=[];{const up=[];T.forEach(([d,n])=>{if(!d){paths.push('');return}up.length=d-1;up.push(n);paths.push(up.join(' > '))})}
 const picker=t=>top3('Choose tag','Done').replace('class="chip on"','class="chip on" data-a="done"').replace('<span class="ic"','<span class="ic" data-a="done"')+`<div class="main"><div class="fld x m" style="padding:14px 18px;margin-bottom:10px">${i('find')}Search tags</div>${T.map(([d,n],k)=>`<div data-a="pick" data-t="${paths[k]}">${row(d,tick(n,t===paths[k]&&t?'on':t&&(!d||t.startsWith(paths[k]+' > '))?'pt':''),add)}</div>`).join('')}</div>`;
@@ -141,7 +141,7 @@ const G=[
 ['Editing a tag',tagPage(1)],
 ['Deleting a tag',tagPage(1)+`<div class="scrim"><div class="sheet"><div style="font-size:24px;font-weight:600">Delete “databases”?</div><div class="m" style="margin:4px 0 24px">1 card, 2 drafts and 1 tag inside it move up to cs. No cards are deleted.</div><div class="btn no">Delete tag</div><div class="btn alt">Cancel</div></div></div>`],
 ['Settings',nav('Settings')+`<div class="main"><div class="pan"><div class="x sb">Daily goal<span class="x">${ic('minus','rd')}<b>20</b>${ic('plus','rd')}</span></div><div class="x sb">Streak<span class="m">6 days</span></div></div></div>`]]],
-['Drafts','The first phone works. Tap the text to edit it, change the tag or priority, and approve or discard. A dot beside Library shows that drafts are waiting.',[
+['Drafts','New draft opens the same form as Add. The first phone works. Tap the text to edit it, change the tag or priority, and approve or discard. A dot beside Library shows that drafts are waiting.',[
 ['Drafts (try it)','<div id="live" style="display:contents"></div>'],
 ['Editing the front',drafts(A,{on:'f'})],
 ['Front left empty',drafts(withFront(''),{on:'f',bad:'f'})],

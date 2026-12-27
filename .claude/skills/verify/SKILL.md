@@ -48,7 +48,7 @@ npx playwright-cli screenshot --filename=.playwright-cli/library.png
 
 To drag with a finger, such as swiping a card, open a session in `run-code` with `page.context().newCDPSession(page)` and send `Input.dispatchTouchEvent` with `touchStart`, several `touchMove` and `touchEnd`. Playwright's `mouse` only drags as a mouse.
 
-The Library's **Drafts** side has no address of its own, so open it with `npx playwright-cli click "label:has-text('Drafts')"`. Drafts save when a field loses the focus, when the side is left and when the page is hidden, and a discard reaches the database after five seconds. The API can't create a draft, so add more with SQL, with `state` set to `'draft'`.
+The Library's **Drafts** side has no address of its own, so open it with `npx playwright-cli click "label:has-text('Drafts')"`. Drafts save when a field loses the focus, when the side is left and when the page is hidden, and a discard reaches the database after five seconds. **New draft** opens a form at `/library/new`. To add one without the app, send `POST /api/cards?state=draft`.
 
 The tag tree's checkboxes are drawn over hidden ones, so tick a tag by clicking its text.
 

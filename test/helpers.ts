@@ -21,7 +21,7 @@ export const callApiSignedIn = () =>
     );
   });
 
-/** Puts a draft straight into the database, because the API can't create one. */
+/** Puts a draft straight into the database, for choosing its id and time. */
 export const storeDraft = (id: string, { tags = [] as string[], createdAt = 1 } = {}) =>
   env.DB.prepare(
     `INSERT INTO cards (id, front, back, tags, state, created_at, updated_at)

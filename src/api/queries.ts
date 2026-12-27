@@ -15,6 +15,7 @@ import type { Review } from "../../shared/review.ts";
 import {
   archiveCard,
   createCard,
+  createDraft,
   deleteCard,
   deleteDraft,
   editCard,
@@ -79,7 +80,12 @@ function updateLoadedCards(queryClient: QueryClient, id: string, card?: Card) {
   for (const [key, cards] of queryClient.getQueriesData<Card[]>({ queryKey: cardsKey })) {
     if (!cards) continue;
     if (key[1] === "draft") {
-      const drafts = cards.flatMap((other) => (other.id !== id ? other : (card ?? [])));
+      const known = cards.some((other) => other.id === id);
+      const drafts = known
+        ? cards.flatMap((other) => (other.id !== id ? other : (card ?? [])))
+        : card
+          ? [card, ...cards]
+          : cards;
       queryClient.setQueryData(key, drafts.filter(({ state }) => state === "draft"));
       continue;
     }
@@ -113,6 +119,8 @@ function useCardMutation<Input, Output>(
 const changed = (card: Card) => ({ id: card.id, card });
 
 export const useCreateCard = () => useCardMutation(createCard, changed);
+
+export const useCreateDraft = () => useCardMutation(createDraft, changed);
 
 export const useEditCard = () =>
   useCardMutation(

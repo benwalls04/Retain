@@ -1,8 +1,10 @@
 import { useEffect, useEffectEvent } from "react";
+import { Link } from "react-router";
 import type { Card } from "../../shared/cards.ts";
 import { useDraftCards } from "../api/queries.ts";
 import { tagGone } from "../ui/CardForm.tsx";
 import { CardsProblem } from "../ui/CardsProblem.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { Message } from "../ui/Message.tsx";
 import { priorities } from "../ui/priorities.ts";
 import { Segments } from "../ui/Segments.tsx";
@@ -31,6 +33,13 @@ export function Drafts({ drafts }: { drafts: DraftList }) {
 
   return (
     <>
+      <Link
+        to="/library/new"
+        className="mb-2 flex h-11 flex-none items-center gap-2.5 self-start pr-4 font-semibold text-accent"
+      >
+        <Icon name="plus" />
+        New draft
+      </Link>
       {drafts.cards.length > 0 ? (
         <ul
           aria-label="Drafts"
@@ -41,10 +50,7 @@ export function Drafts({ drafts }: { drafts: DraftList }) {
           ))}
         </ul>
       ) : (
-        <Message
-          text="No drafts"
-          detail="Cards you ask Claude for wait here until you approve them."
-        />
+        <Message text="No drafts" detail="Drafts wait here until you approve them." />
       )}
       {/* Taps beside the message pass through to the list. */}
       <output className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+44px)] flex justify-center">

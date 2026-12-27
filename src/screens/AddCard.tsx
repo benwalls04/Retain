@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { moveTags, type TagMoves } from "../../shared/tags.ts";
-import { isTagGone, useCreateCard } from "../api/queries.ts";
+import { isTagGone, type useCreateCard } from "../api/queries.ts";
 import { CardForm, tagGone, type CardFields } from "../ui/CardForm.tsx";
 import { useClose } from "../ui/useClose.ts";
 
@@ -9,11 +9,10 @@ const emptyCard: CardFields = { front: "", back: "", priority: "medium", tags: [
 const hasText = (fields: CardFields) => fields.front.trim() !== "" || fields.back.trim() !== "";
 
 /**
- * The card being added and its save. Used above the screens, so that leaving the form neither
- * loses an unfinished card nor hides that a save failed.
+ * The card or draft being added, and its save with `createCard`. Used above the screens, so that
+ * leaving the form neither loses an unfinished card nor hides that a save failed.
  */
-export function useNewCard() {
-  const createCard = useCreateCard();
+export function useNewCard(createCard: ReturnType<typeof useCreateCard>) {
   const front = useRef<HTMLTextAreaElement>(null);
   // Set at once, unlike createCard.isPending, so nothing slips in before the next render.
   const saving = useRef(false);
@@ -79,12 +78,21 @@ export function useNewCard() {
   };
 }
 
-export function AddCard({ newCard }: { newCard: ReturnType<typeof useNewCard> }) {
-  const close = useClose("/");
+interface AddCardProps {
+  title: string;
+  newCard: ReturnType<typeof useNewCard>;
+  /** Where closing leads when the form was opened directly. */
+  home: string;
+  onOpen?: () => void;
+}
+
+export function AddCard({ title, newCard, home, onOpen }: AddCardProps) {
+  const close = useClose(home);
   const { fields, front, closeFormRef, change, open, save, saving, problem } = newCard;
 
   useLayoutEffect(() => {
     open();
+    onOpen?.();
     front.current?.focus();
     // Only when the form opens.
     // oxlint-disable-next-line react/exhaustive-deps
@@ -100,7 +108,7 @@ export function AddCard({ newCard }: { newCard: ReturnType<typeof useNewCard> })
 
   return (
     <CardForm
-      title="Add card"
+      title={title}
       fields={fields}
       onChange={change}
       onSave={save}
