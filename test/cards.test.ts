@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   archiveCard,
   createCard,
+  createDraft,
   deleteCard,
   deleteDraft,
   editCard,
@@ -105,6 +106,39 @@ describe("drafts", () => {
     expect(await loadCards("active")).toEqual([active]);
     expect(await loadCards("archived")).toEqual([archived]);
     expect((await loadCards()).map((card) => card.id).sort()).toEqual([active.id, id].sort());
+  });
+
+  it("can be created, and stay out of the other cards until approved", async () => {
+    await storeDraft("older");
+    const draft = await createDraft({ front: " a ", back: "b" });
+    expect(draft).toMatchObject({
+      front: "a",
+      back: "b",
+      priority: "medium",
+      tags: [],
+      state: "draft",
+      strength: 0,
+      lastReviewedAt: null,
+    });
+    const [newest, ...older] = await loadDrafts();
+    expect(newest).toEqual(draft);
+    expect(older.map(({ id }) => id)).toEqual(["older"]);
+    expect(await loadCards()).toEqual([]);
+    const approved = await editCard(draft.id, { state: "active" });
+    expect(await loadCards("active")).toEqual([approved]);
+  });
+
+  it("aren't created without text, with a missing tag or in another state", async () => {
+    expect(await refusal(createDraft({ front: "", back: "b" }))).toBe(400);
+    expect(await refusal(createDraft({ front: "a", back: " " }))).toBe(400);
+    expect(await refusal(createDraft({ front: "a", back: "b", tags: ["gone"] }))).toBe(409);
+    const response = await fetch("/api/cards?state=archived", {
+      method: "POST",
+      body: JSON.stringify({ front: "a", back: "b" }),
+    });
+    expect(response.status).toBe(400);
+    expect(await loadDrafts()).toEqual([]);
+    expect(await loadCards()).toEqual([]);
   });
 
   it("come newest first, and in the order written when saved together", async () => {

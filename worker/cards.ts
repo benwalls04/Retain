@@ -25,8 +25,12 @@ cards.get("/", async (c) => {
 });
 
 cards.post("/", async (c) => {
+  const state = c.req.query("state") ?? "active";
+  if (state !== "active" && state !== "draft") {
+    return c.json({ error: "state must be active or draft" }, 400);
+  }
   const card = parseNewCard(await readJson(c.req));
-  const [saved] = await addCards(c.env.DB, [card], "active");
+  const [saved] = await addCards(c.env.DB, [card], state);
   return c.json(saved, 201);
 });
 
