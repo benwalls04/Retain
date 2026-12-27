@@ -86,11 +86,17 @@ There are three screens, Review, Library and Settings, plus a form for adding ca
 
 ### Adding cards through Claude
 
-An MCP server lets me tell Claude what I learned, from any device, and have it draft cards.
+A connector lets me ask Claude for cards, from any device. Claude saves them as drafts, and a drafts tab in the app is where I approve, edit or discard them.
 
-- Claude shows the drafts in the chat and saves them to the app in the draft state.
-- I approve, edit or discard drafts in the chat or in the Library. A draft becomes active only when I approve it.
-- Claude can add and approve drafts, search cards to spot duplicates, and list tags to reuse them.
+- Only I can approve a draft, and only in the app. Until then it never appears in review.
+- Claude can add, list, edit and discard drafts, list tags, and create a tag I agreed to. It cannot see or change active or archived cards.
+- Discarding a draft deletes it permanently.
+- **Quick add:** when I ask for one card in the middle of a chat, Claude saves it straight away and then shows it.
+- **Brain dump, summary or source:** Claude shows the cards with their tags first, and saves them after one go-ahead.
+- A card that relies on substantial information from outside the chat is always shown first, with what was added.
+- When something I said looks wrong, Claude points it out and holds that card until I answer.
+- Claude writes five kinds of card: term to definition, definition to term, a list, steps, and a single fact. The kind is not stored on the card.
+- Drafts are medium priority unless I say otherwise.
 
 ### Daily reminder
 
@@ -102,6 +108,7 @@ Details of V2 are left for when it starts.
 
 In no particular order, with details still to be decided:
 
+- Claude searching my cards to spot duplicates before it adds drafts
 - Reviewing and adding cards offline
 - Exporting all cards to a plain file
 - Stats

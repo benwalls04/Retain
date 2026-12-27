@@ -125,10 +125,21 @@ The repo is public. Secrets, admin keys and card data never go in it.
 
 ## V2 direction
 
-Details are left for when V2 starts.
+### The Claude connector shares the app's Worker and functions
 
-- The MCP server runs on Cloudflare Workers, using Cloudflare's OAuth library for Claude's sign-in.
-- The daily reminder is sent by a scheduled Worker as a web push notification.
+- **Chosen:** an MCP server at `/mcp` in the existing Worker. The logic for cards, drafts and tags moves out of the API routes into shared functions that `/api` and `/mcp` both call.
+- **Why:** the rules exist once, and there is one deployment.
+- **Rejected:** a separate Worker with its own SQL, because the rules could drift apart. Calling `/api` over HTTP, because the Worker would call itself and need a second sign-in. Cloudflare recommends separate Workers for sign-in and MCP, which is more than one user needs.
+
+### Claude signs in with OAuth
+
+- **Chosen:** Cloudflare's OAuth library, with a Retain page that asks for the app password and an **Allow** button. Only Claude's own callback addresses are accepted, including Claude Code's on localhost. Changing the password disconnects Claude. Grants and tokens are kept in a Cloudflare KV store.
+- **Why:** Claude never sees the password, access can be ended, and it would carry over if the app ever had several users.
+- **Rejected:** a fixed token pasted into Claude, which is less to build but works until replaced if it leaks.
+
+### Daily reminder
+
+- Details are left for when it starts. The daily reminder is sent by a scheduled Worker as a web push notification.
 
 ## Costs
 
