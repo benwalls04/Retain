@@ -11,9 +11,10 @@ const screens = [
 interface LayoutProps {
   /** Whether a new card was just saved. */
   saved: boolean;
+  draftsWaiting: boolean;
 }
 
-export function Layout({ saved }: LayoutProps) {
+export function Layout({ saved, draftsWaiting }: LayoutProps) {
   return (
     <Column>
       <nav className="flex h-16 flex-none items-center gap-[22px] px-6">
@@ -25,6 +26,12 @@ export function Layout({ saved }: LayoutProps) {
             className="flex h-11 items-center text-muted aria-[current=page]:font-semibold aria-[current=page]:text-ink"
           >
             {name}
+            {to === "/library" && draftsWaiting && (
+              <>
+                <span className="ml-[5px] size-2 -translate-y-1.5 rounded-full bg-accent" />
+                <span className="sr-only">, drafts waiting</span>
+              </>
+            )}
           </NavLink>
         ))}
         <Link

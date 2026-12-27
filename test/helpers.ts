@@ -21,6 +21,15 @@ export const callApiSignedIn = () =>
     );
   });
 
+/** Puts a draft straight into the database, because the API can't create one. */
+export const storeDraft = (id: string, { tags = [] as string[], createdAt = 1 } = {}) =>
+  env.DB.prepare(
+    `INSERT INTO cards (id, front, back, tags, state, created_at, updated_at)
+     VALUES (?1, 'a', 'b', ?2, 'draft', ?3, ?3)`,
+  )
+    .bind(id, JSON.stringify(tags), createdAt)
+    .run();
+
 /** The status of a request that the API refuses. */
 export const refusal = async (request: Promise<unknown>) => {
   const error = await request.then(

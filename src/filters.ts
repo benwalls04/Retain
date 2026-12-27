@@ -45,7 +45,7 @@ export const followTags = (chosen: string[], moves: TagMoves, deleted?: string):
 export const matchesFilter = (card: Card, { tags, priorities, states }: CardFilter): boolean =>
   (tags.length === 0 || card.tags.some((tag) => tags.some((chosen) => isWithinTag(tag, chosen)))) &&
   (priorities.length === 0 || priorities.includes(card.priority)) &&
-  (states.length === 0 || states.includes(card.state));
+  (states.length === 0 || states.some((state) => state === card.state));
 
 /** iPhones type curly quotes and laptops straight ones, so both count as the same. */
 const simplify = (text: string) =>

@@ -1,7 +1,7 @@
 export const PRIORITIES = ["high", "medium", "low"] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
-/** The states V1 uses. The database also allows "draft", for V2. */
+/** The states a card can be given. A draft only ever leaves its state. */
 export const CARD_STATES = ["active", "archived"] as const;
 export type CardState = (typeof CARD_STATES)[number];
 
@@ -12,7 +12,7 @@ export interface Card {
   priority: Priority;
   /** The full path of its tag, such as "cs/databases/indexing". Only older cards can have several. */
   tags: string[];
-  state: CardState;
+  state: CardState | "draft";
   strength: number;
   /** Milliseconds since 1970, or null for a card that was never reviewed. */
   lastReviewedAt: number | null;
@@ -27,7 +27,9 @@ export interface NewCard {
   tags?: string[];
 }
 
-export type CardChanges = Partial<Pick<Card, "front" | "back" | "priority" | "tags" | "state">>;
+export type CardChanges = Partial<
+  Pick<Card, "front" | "back" | "priority" | "tags"> & { state: CardState }
+>;
 
 export class InvalidCard extends Error {}
 

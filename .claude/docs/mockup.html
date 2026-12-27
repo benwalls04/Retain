@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Retain mockups</title>
-<meta name="claude:search" content="The design for a flashcard app called Retain, shown as iPhone screens in a calm teal: Review, Add, Edit, Library, Settings and filtering. Tap a review card to flip it, and switch every screen between light and dark. App mockups, UI design.">
+<meta name="claude:search" content="The design for a flashcard app called Retain, shown as iPhone screens in a calm teal: Review, Add, Edit, Library, Drafts, Settings and filtering. Tap a review card to flip it, edit sample drafts, and switch every screen between light and dark. App mockups, UI design.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
 <style>
@@ -67,14 +67,27 @@ zoom:.71;width:390px;height:844px;border-radius:52px;background:var(--p);color:v
 .long{position:absolute;inset:60px 28px 92px;overflow-y:auto;text-align:left;text-wrap:pretty;font-size:19px;line-height:1.5;padding-bottom:28px;-webkit-mask:linear-gradient(#000 calc(100% - 44px),#0000);mask:linear-gradient(#000 calc(100% - 44px),#0000)}
 section .long p{margin:0 0 14px;color:var(--t)}
 .del{color:var(--d)}.btn.no{background:var(--d);color:var(--dt)}.btn.alt{background:var(--k);color:var(--t);margin-top:12px}
+#live [data-a]{cursor:pointer}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--a);margin-left:5px;vertical-align:8px}
+.ls{flex:1;overflow-y:auto;margin:0 -24px;padding:2px 24px 110px;scrollbar-width:none}
+.dr{background:var(--c);border-radius:24px;padding:22px 20px 12px;margin-bottom:22px}
+.tx{border-radius:12px;padding:5px 8px;margin:0 -2px;white-space:pre-wrap;overflow-wrap:anywhere;outline:0;min-height:36px}
+.tx.f{font-size:20px;line-height:1.3;font-weight:600}.tx.b{margin-top:8px}
+.tx.cur,.tx:focus{box-shadow:inset 0 0 0 2px var(--a)}
+.er{color:var(--d);font-size:15px;padding:2px 6px}.er b{color:var(--a);font-weight:600;padding:12px 0}
+.tg{border-top:1px solid var(--l);margin-top:18px;padding:8px 0 8px 6px}.tg .ic{margin-right:-8px}.tn{flex:1;padding:10px 0}
+.seg.sm{border-radius:16px;padding:3px}.seg.sm div{padding:8px;border-radius:13px;font-size:16px;min-height:40px}
+.ac{margin-top:14px}.ac>span{min-height:46px;display:grid;place-items:center;font-weight:600}.ac .del{padding:0 16px 0 6px}
+.ap{color:var(--a);padding:0 6px 0 16px}.ap.off{opacity:.4}
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:44px;background:var(--t);color:var(--p);border-radius:18px;padding:0 8px 0 20px;display:flex;align-items:center;gap:6px;white-space:nowrap}.toast b{font-weight:600;padding:12px;text-decoration:underline;text-underline-offset:3px}
 </style></head><body>
-<header class="in"><h1>Retain mockups</h1><p>Tap a review card to flip it. The cards are samples.</p></header>
+<header class="in"><h1>Retain mockups</h1><p>Tap a review card to flip it. The cards are samples, and nothing here is saved.</p></header>
 <div id="bar"><div class="in"><div id="modes"><button id="light" aria-pressed="true">Light</button><button id="dark" aria-pressed="false">Dark</button></div></div></div>
 <main id="out"></main>
 <script>{
 const P={edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',filter:'<path d="M4 7h16M7 12h10M10 17h4"/>',plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',go:'<path d="M9 6l6 6-6 6"/>',bin:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',ok:'<path d="M5 12l5 5 9-10"/>',find:'<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>'};
 const i=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`,ic=(n,c='')=>`<span class="ic ${c}">${i(n)}</span>`;
-const nav=on=>`<div class="nav x">${['Review','Library','Settings'].map(n=>n===on?`<b>${n}</b>`:`<span>${n}</span>`).join('')}<span class="add">${i('plus')}</span></div>`;
+const nav=(on,k=3)=>`<div class="nav x">${['Review','Library','Settings'].map(n=>[n,n==='Library'&&k?'<i class="dot"></i>':'']).map(([n,o])=>n===on?`<b>${n}${o}</b>`:`<span>${n}${o}</span>`).join('')}<span class="add">${i('plus')}</span></div>`;
 const goal=(n,bare)=>`<div class="goal x"><div class="pg"><i style="width:${n*5}%"></i></div><span class="m">${n}/20</span>${bare?'':ic('filter')}</div>`;
 const half=(names,n)=>`<div class="seg" style="flex:none;margin-bottom:12px">${names.map(x=>`<div class="${x.startsWith(n)?'on':''}">${x}</div>`).join('')}</div>`;
 const lists=(n='All',k=3)=>half(['All','Missed'+(k?`<span class="m" style="font-weight:500;margin-left:6px">${k}</span>`:'')],n);
@@ -87,7 +100,7 @@ const row=(d,a,z='',c='')=>`<div class="r ${c}" style="--n:${d}">${a}${z}</div>`
 const T=[[0,'All cards'],[1,'cooking'],[1,'cs'],[2,'apis'],[2,'databases'],[3,'indexing'],[1,'geography'],[2,'us capitals'],[1,'history'],[2,'europe']];
 const add=`<span class="ic y">${i('plus')}</span>`,pen=`<span class="ic m">${i('edit')}</span>`,arrow=(o='')=>`<span class="ar ${o}">${o==='no'?'':i('go')}</span>`;
 const choose=top3('Choose tag','Done')+`<div class="main"><div class="fld x m" style="padding:14px 18px;margin-bottom:10px">${i('find')}Search tags</div>${T.map(([d,n])=>row(d,tick(n,{'All cards':'pt',geography:'pt','us capitals':'on'}[n]),add)).join('')}</div>`;
-const sides=n=>half(['Cards','Tags'],n);
+const sides=(n,k=3)=>half(['Cards',`Drafts${k?`<span class="m" style="font-weight:500;margin-left:6px">${k}</span>`:''}`,'Tags'],n);
 const shut=['us capitals','europe'],opened=['cs','databases'];
 const tagPage=edit=>nav('Library')+`<div class="main">${sides('Tags')}${T.filter(([,n])=>!shut.includes(n)).map(([d,n])=>edit&&n==='databases'?row(2,`<span class="nm">databases</span><span class="ic del">${i('bin')}</span><span class="chip on" style="font-weight:600;padding:10px 16px">Save</span>`,'','gap')+row(3,`<b class="y x" style="gap:10px">${i('plus')}Add a tag inside</b>`):row(d,arrow(n==='All cards'?'no':opened.includes(n)?'dn':'')+d0(n),n==='All cards'?add:pen)).join('')}</div>`;
 const cards=[['What does a covering index let a query skip?','cs > databases > indexing'],['Why does bread go stale faster in the fridge?','cooking'],['What is the sunk cost fallacy?','psychology > biases'],['What does idempotent mean for an API call?','cs > apis'],['Which treaty ended the Thirty Years’ War?','history > europe'],['What does the p-value measure?','No tag'],['How does compound interest grow?','finance']];
@@ -95,6 +108,24 @@ const library=nav('Library')+`<div class="main">${sides('Cards')}<div class="x" 
 const chips=(a,on)=>`<div class="g">${a.map(t=>`<span class="chip ${on.includes(t)?'on':''}">${t}</span>`).join('')}</div>`;
 const long='<div class="long"><p>Each transaction sees a snapshot of the database from the moment it started, so readers and writers rarely block each other.</p><p>Updating a row writes a new version and keeps the old one. Every version records which transaction created it and which one replaced it.</p><p>A read picks the newest version that was committed before its snapshot.</p><p>Old versions pile up, so a background job removes the ones that no running transaction can still see. In Postgres that job is called vacuum.</p><p>A long transaction holds back that cleanup, which is why tables can bloat while one stays open.</p></div>';
 const editing=form('What does a covering index let a query skip?',short,'cs > databases > indexing','<div class="x sb m" style="padding:22px 8px"><span>Archive</span><span class="del">Delete</span></div>');
+let D;
+const start=()=>[
+{id:1,f:'What does a write-ahead log protect against?',b:'Losing committed changes in a crash. Each change is written to the log before the table itself.',t:'cs > databases',p:'Medium'},
+{id:2,f:'What are the four ACID properties?',b:'Atomicity, consistency, isolation and durability.',t:'cs > databases',p:'High'},
+{id:3,f:'Why does bread go stale faster in the fridge?',b:'Cold makes its starch crystallize faster, which firms up the crumb.',t:'',p:'Low'}];
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const draft=(d,o={})=>`<div class="dr" data-id="${d.id}">
+<div class="tx f ${o.on==='f'?'cur':''}" ${o.live?'contenteditable="plaintext-only" role="textbox" aria-label="Front"':''} data-k="f">${esc(d.f)||(o.live?'':'<span class="m" style="font-weight:400">Front</span>')}</div>${o.bad==='f'?'<div class="er">Front is required</div>':''}
+<div class="tx b" ${o.live?'contenteditable="plaintext-only" role="textbox" aria-label="Back"':''} data-k="b">${esc(d.b)}</div>
+<div class="tg x sb"><span class="tn ${d.t?'':'m'}" data-a="tag">${d.t||'Choose tag'}</span><span class="ic m" data-a="${d.t?'untag':'tag'}">${i(d.t?'x':'go')}</span></div>
+<div class="seg sm">${['Low','Medium','High'].map(p=>`<div class="${p===d.p?'on':''}" data-a="pri" data-p="${p}">${p}</div>`).join('')}</div>
+${o.fail?'<div class="er x sb" style="margin-top:12px">Can’t save.<b>Try again</b></div>':''}
+<div class="x sb ac"><span class="del" data-a="discard">Discard</span><span class="ap ${o.bad?'off':''}" data-a="approve">Approve</span></div></div>`;
+const drafts=(ds,o={},over='')=>`${nav('Library',ds.length)}<div class="main">${sides('Drafts',ds.length)}${ds.length?`<div class="ls">${ds.map((d,n)=>draft(d,n?{live:o.live}:o)).join('')}</div>`:`<div class="mid"><div style="text-align:center">No drafts<div class="m" style="font-size:18px;font-weight:400;max-width:270px;margin-top:6px">Cards you ask Claude for wait here until you approve them.</div></div></div>`}</div>${over}`;
+const toast='<div class="toast">Discarded<b data-a="undo">Undo</b></div>';
+const paths=[];{const up=[];T.forEach(([d,n])=>{if(!d){paths.push('');return}up.length=d-1;up.push(n);paths.push(up.join(' > '))})}
+const picker=t=>top3('Choose tag','Done').replace('class="chip on"','class="chip on" data-a="done"').replace('<span class="ic"','<span class="ic" data-a="done"')+`<div class="main"><div class="fld x m" style="padding:14px 18px;margin-bottom:10px">${i('find')}Search tags</div>${T.map(([d,n],k)=>`<div data-a="pick" data-t="${paths[k]}">${row(d,tick(n,t===paths[k]&&t?'on':t&&(!d||t.startsWith(paths[k]+' > '))?'pt':''),add)}</div>`).join('')}</div>`;
+const A=start(),withFront=f=>[{...A[0],f},...A.slice(1)];
 const G=[
 ['Review','The front and back never show together, and the ratings are on the back of the card. Reaching the goal shows its own card once. Tap it here to continue. Missed holds the cards you forgot, until you get them right.',[
 ['Front',review(goal(12))],['Back',review(goal(12),1)],['Goal reached',nav('Review')+`<div class="main">${lists()}${goal(20)}<div class="box"><div class="won" role="button" tabindex="0">Goal reached<span>7 day streak</span><span class="go">Swipe to continue</span></div></div></div>`],
@@ -108,8 +139,15 @@ const G=[
 ['Library',library],
 ['Tag page',tagPage()],
 ['Editing a tag',tagPage(1)],
-['Deleting a tag',tagPage(1)+`<div class="scrim"><div class="sheet"><div style="font-size:24px;font-weight:600">Delete “databases”?</div><div class="m" style="margin:4px 0 24px">1 card and 1 tag inside it move up to cs. No cards are deleted.</div><div class="btn no">Delete tag</div><div class="btn alt">Cancel</div></div></div>`],
+['Deleting a tag',tagPage(1)+`<div class="scrim"><div class="sheet"><div style="font-size:24px;font-weight:600">Delete “databases”?</div><div class="m" style="margin:4px 0 24px">1 card, 2 drafts and 1 tag inside it move up to cs. No cards are deleted.</div><div class="btn no">Delete tag</div><div class="btn alt">Cancel</div></div></div>`],
 ['Settings',nav('Settings')+`<div class="main"><div class="pan"><div class="x sb">Daily goal<span class="x">${ic('minus','rd')}<b>20</b>${ic('plus','rd')}</span></div><div class="x sb">Streak<span class="m">6 days</span></div></div></div>`]]],
+['Drafts','The first phone works. Tap the text to edit it, change the tag or priority, and approve or discard. A dot beside Library shows that drafts are waiting.',[
+['Drafts (try it)','<div id="live" style="display:contents"></div>'],
+['Editing the front',drafts(A,{on:'f'})],
+['Front left empty',drafts(withFront(''),{on:'f',bad:'f'})],
+['Edit not saved',drafts(withFront('What does a write-ahead log (WAL) protect against?'),{fail:1})],
+['After a discard',drafts(A.slice(1),{},toast)],
+['No drafts',drafts([])]]],
 ['Filtering and details','One filter icon opens the same sheet from Review and Library. Active and Archived show only in the Library. Long answers scroll above the ratings, and Delete asks first.',[
 ['Filter sheet',library+`<div class="scrim"><div class="sheet"><span class="m">Priority</span>${chips(['Low','Medium','High'],[])}<span class="m">Show</span>${chips(['Active','Archived'],['Active'])}<span class="m">Tags</span><div style="height:290px;overflow:hidden;margin:6px 0 16px">${T.map(([d,n])=>row(d,tick(n,{databases:'on',indexing:'pt'}[n]))).join('')}</div><div class="btn">Show 14 cards</div></div></div>`],
 ['Filtered review',review('<div class="goal x"><span class="chip on">databases ×</span><span class="m" style="margin-left:auto">14 left</span>'+ic('filter')+'</div>')],
@@ -123,4 +161,16 @@ out.addEventListener('click',flip);
 out.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest('.flip,.won')){e.preventDefault();flip(e)}});
 const set=k=>{out.classList.toggle('dk',k);light.setAttribute('aria-pressed',!k);dark.setAttribute('aria-pressed',k)};
 light.onclick=()=>set(false);dark.onclick=()=>set(true);
+D=start();let picking=0,gone=null,timer=0;const live=document.getElementById('live');
+const draw=()=>{const old=live.querySelector('.ls'),y=old?old.scrollTop:0;live.innerHTML=picking?picker(D.find(d=>d.id===picking).t):drafts(D,{live:1},gone?toast:'');const l=live.querySelector('.ls');if(l)l.scrollTop=y;D.forEach(check)};
+const check=d=>{const c=live.querySelector(`[data-id="${d.id}"]`);if(!c)return;c.querySelectorAll('.er').forEach(e=>e.remove());for(const [k,n] of [['f','Front'],['b','Back']])if(!d[k].trim())c.querySelector(`[data-k=${k}]`).insertAdjacentHTML('afterend',`<div class="er">${n} is required</div>`);c.querySelector('.ap').classList.toggle('off',!d.f.trim()||!d.b.trim())};
+live.addEventListener('input',e=>{const c=e.target.closest('.dr');if(!c)return;const d=D.find(x=>x.id==c.dataset.id);d[e.target.dataset.k]=e.target.textContent;check(d)});
+live.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;const c=a.closest('.dr'),d=c&&D.find(x=>x.id==c.dataset.id),k=a.dataset.a;
+if(k==='tag')picking=d.id;if(k==='untag')d.t='';if(k==='pri')d.p=a.dataset.p;if(k==='done')picking=0;
+if(k==='pick')D.find(x=>x.id===picking).t=a.dataset.t;
+if(k==='approve'){if(a.classList.contains('off'))return;D=D.filter(x=>x!==d)}
+if(k==='discard'){clearTimeout(timer);gone={d,n:D.indexOf(d)};D=D.filter(x=>x!==d);timer=setTimeout(()=>{gone=null;live.querySelector('.toast')?.remove()},5000)}
+if(k==='undo'&&gone){clearTimeout(timer);D.splice(gone.n,0,gone.d);gone=null}
+draw()});
+draw();
 }</script></body></html>

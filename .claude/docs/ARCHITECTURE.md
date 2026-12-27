@@ -79,6 +79,12 @@ One Cloudflare Worker serves the app's static files and a small API under `/api`
 - **One tag per card:** the API refuses more. The card's column is still a list, from when a card could have several, so no card had to be rewritten and an older card with several keeps them until the user chooses one.
 - **Rejected:** a tag table with parent links.
 
+### A draft is a card with a state
+
+- **Chosen:** a draft is a row in the cards table whose state is `draft`. Approving it changes the state to active, and nothing can become a draft again. The app loads drafts separately from the other cards.
+- **Why:** drafts have the same fields and follow renamed tags like any card, and approving is one small update.
+- **Rejected:** a separate table, because it would repeat the same fields and copy a row on every approval.
+
 ### Sign-in
 
 - **Chosen:** one long generated password, kept as a Worker secret. Signing in sets a long-lived, signed, HTTP-only cookie. Its signing key is derived from the password, so changing the password signs out every device. One check in front of the whole API refuses any request without a valid cookie, except signing in. There are no accounts, so tables have no owner column.

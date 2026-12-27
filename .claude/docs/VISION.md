@@ -24,7 +24,7 @@ After three months:
 - Text front and text back. Review always shows the front first.
 - A priority: high, medium (default) or low. Only I change it.
 - One tag, or none.
-- A state: active or archived. V2 adds draft. Only active cards can appear in review.
+- A state: active, archived or draft. Only active cards can appear in review.
 
 ### Tags
 
@@ -86,11 +86,13 @@ There are three screens, Review, Library and Settings, plus a form for adding ca
 
 ### Adding cards through Claude
 
-A connector lets me ask Claude for cards, from any device. Claude saves them as drafts, and a drafts tab in the app is where I approve, edit or discard them.
+A connector lets me ask Claude for cards, from any device. Claude saves them as drafts, and the Drafts side of the Library is where I approve, edit or discard them.
 
 - Only I can approve a draft, and only in the app. Until then it never appears in review.
 - Claude can add, list, edit and discard drafts, list tags, and create a tag I agreed to. It cannot see or change active or archived cards.
-- Discarding a draft deletes it permanently.
+- Drafts shows each draft in full, and I edit it in place. Edits save by themselves, and it stays a draft until I approve it.
+- The number of drafts shows beside Drafts, and a dot beside Library on every main screen while any are waiting.
+- Discarding a draft deletes it permanently, after five seconds in which I can undo it.
 - **Quick add:** when I ask for one card in the middle of a chat, Claude saves it straight away and then shows it.
 - **Brain dump, summary or source:** Claude shows the cards with their tags first, and saves them after one go-ahead.
 - A card that relies on substantial information from outside the chat is always shown first, with what was added.

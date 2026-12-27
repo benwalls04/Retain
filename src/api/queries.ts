@@ -16,8 +16,10 @@ import {
   archiveCard,
   createCard,
   deleteCard,
+  deleteDraft,
   editCard,
   loadCards,
+  loadDrafts,
   reviewCard,
   unarchiveCard,
 } from "./cards.ts";
@@ -28,6 +30,8 @@ import { addTag, deleteTag, loadTags, renameTag } from "./tags.ts";
 
 export const sessionKey = ["session"];
 const cardsKey = ["cards"];
+/** Inside cardsKey, so that drafts reload and follow their tags along with the other cards. */
+const draftsKey = [...cardsKey, "draft"];
 const tagsKey = ["tags"];
 const progressKey = ["progress"];
 const goalKey = ["goal"];
@@ -58,15 +62,30 @@ export const useSession = () => useQuery({ queryKey: sessionKey, queryFn: checkS
 export const useCards = (state?: CardState) =>
   useQuery({ queryKey: [...cardsKey, state ?? "all"], queryFn: () => loadCards(state) });
 
-/** The order the API returns cards in. */
+export const useDraftCards = (enabled = true) =>
+  useQuery({ queryKey: draftsKey, queryFn: loadDrafts, enabled });
+
+/** Reads the loaded drafts at the moment of the call, for requests that run between renders. */
+export function useReadDrafts() {
+  const queryClient = useQueryClient();
+  return () => queryClient.getQueryData<Card[]>(draftsKey) ?? [];
+}
+
+/** The order the API returns active and archived cards in. */
 const oldestFirst = (a: Card, b: Card) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1);
 
 /** Puts a changed card into every loaded list it belongs in. Without a card, removes it. */
 function updateLoadedCards(queryClient: QueryClient, id: string, card?: Card) {
   for (const [key, cards] of queryClient.getQueriesData<Card[]>({ queryKey: cardsKey })) {
     if (!cards) continue;
+    if (key[1] === "draft") {
+      const drafts = cards.flatMap((other) => (other.id !== id ? other : (card ?? [])));
+      queryClient.setQueryData(key, drafts.filter(({ state }) => state === "draft"));
+      continue;
+    }
     const others = cards.filter((other) => other.id !== id);
-    const belongs = card && (key[1] === "all" || key[1] === card.state);
+    const belongs =
+      card && (key[1] === "all" ? card.state !== "draft" : key[1] === card.state);
     queryClient.setQueryData(key, belongs ? [...others, card].sort(oldestFirst) : others);
   }
 }
@@ -106,12 +125,33 @@ export const useArchiveCard = () => useCardMutation(archiveCard, changed);
 export const useUnarchiveCard = () => useCardMutation(unarchiveCard, changed);
 
 /** A card that is already gone counts as deleted, such as when an earlier answer was lost. */
-const deleteOrGone = (id: string) =>
-  deleteCard(id).catch((error: unknown) => {
-    if (!(error instanceof ApiError && error.status === 404)) throw error;
+const orGone = (deletion: Promise<void>) =>
+  deletion.catch((error: unknown) => {
+    if (!isCardGone(error)) throw error;
   });
 
-export const useDeleteCard = () => useCardMutation(deleteOrGone, (_, id) => ({ id }));
+export const useDeleteCard = () =>
+  useCardMutation((id: string) => orGone(deleteCard(id)), (_, id) => ({ id }));
+
+export function useDeleteDraft() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => orGone(deleteDraft(id)),
+    // Leaves the other cards alone, because it may have been approved on another device.
+    onSuccess: (_, id) => {
+      queryClient.setQueryData<Card[]>(draftsKey, (drafts) =>
+        drafts?.filter((draft) => draft.id !== id),
+      );
+      void queryClient.invalidateQueries({ queryKey: cardsKey });
+    },
+  });
+}
+
+/** For after a failed change, which may have been saved even though the answer was lost. */
+export function useReloadCards() {
+  const queryClient = useQueryClient();
+  return () => void queryClient.invalidateQueries({ queryKey: cardsKey });
+}
 
 /** Every tag, in the order of the tree. */
 export const useTags = () => useQuery({ queryKey: tagsKey, queryFn: loadTags });
@@ -170,6 +210,8 @@ export function useChangeTag(onMoved: OnTagMoved) {
 
 /** Whether a card was refused because its tag was renamed or deleted since. */
 export const isTagGone = (error: unknown) => error instanceof ApiError && error.status === 409;
+
+export const isCardGone = (error: unknown) => error instanceof ApiError && error.status === 404;
 
 /** Puts a saved change into a day's loaded progress. */
 async function updateProgress(queryClient: QueryClient, day: string, changes: Partial<Progress>) {
@@ -239,7 +281,7 @@ export function reviewSender(queryClient: QueryClient) {
       });
       return reviewCount;
     } catch (error) {
-      if (!(error instanceof ApiError && error.status === 404)) throw error;
+      if (!isCardGone(error)) throw error;
       // The card was archived or deleted elsewhere, so its rating is dropped.
       void queryClient.invalidateQueries({ queryKey: progressKey });
       void queryClient.invalidateQueries({ queryKey: cardsKey });

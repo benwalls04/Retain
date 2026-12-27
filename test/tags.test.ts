@@ -1,8 +1,8 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { archiveCard, createCard, editCard, loadCards } from "../src/api/cards.ts";
+import { archiveCard, createCard, editCard, loadCards, loadDrafts } from "../src/api/cards.ts";
 import { addTag, deleteTag, loadTags, renameTag } from "../src/api/tags.ts";
-import { callApiSignedIn, refusal } from "./helpers.ts";
+import { callApiSignedIn, refusal, storeDraft } from "./helpers.ts";
 
 callApiSignedIn();
 
@@ -144,6 +144,23 @@ describe("deleting a tag", () => {
     expect(await refusal(deleteTag("cs"))).toBe(404);
     expect(await refusal(deleteTag(""))).toBe(404);
   });
+});
+
+it("moves drafts along when a tag is renamed or deleted", async () => {
+  await storeTags("cs", "cs/data", "cs/data/apis");
+  await storeDraft("own", { tags: ["cs/data"] });
+  await storeDraft("child", { tags: ["cs/data/apis"] });
+  const draftTags = async () => (await loadDrafts()).map(({ id, tags }) => [id, tags]);
+  await renameTag("cs/data", "databases");
+  expect(await draftTags()).toEqual([
+    ["own", ["cs/databases"]],
+    ["child", ["cs/databases/apis"]],
+  ]);
+  await deleteTag("cs/databases");
+  expect(await draftTags()).toEqual([
+    ["own", ["cs"]],
+    ["child", ["cs/apis"]],
+  ]);
 });
 
 it("changes neither cards nor tags when one of the writes fails", async () => {

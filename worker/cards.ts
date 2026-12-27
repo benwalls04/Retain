@@ -4,7 +4,6 @@ import {
   parseCardChanges,
   parseNewCard,
   type Card,
-  type CardState,
 } from "../shared/cards.ts";
 import { MAX_STRENGTH } from "../shared/review-numbers.ts";
 import { parseReview, type SavedReview } from "../shared/review.ts";
@@ -17,7 +16,7 @@ interface CardRow {
   back: string;
   priority: Card["priority"];
   tags: string;
-  state: CardState;
+  state: Card["state"];
   strength: number;
   last_reviewed_at: number | null;
   created_at: number;
@@ -48,8 +47,15 @@ export const cards = new Hono<{ Bindings: Env }>();
 
 cards.get("/", async (c) => {
   const state = c.req.query("state");
+  if (state === "draft") {
+    // Drafts saved together share a time, and rowid keeps the order they were written in.
+    const { results } = await c.env.DB.prepare(
+      "SELECT * FROM cards WHERE state = 'draft' ORDER BY created_at DESC, rowid",
+    ).all<CardRow>();
+    return c.json(results.map(toCard));
+  }
   if (state !== undefined && !isCardState(state)) {
-    return c.json({ error: "state must be active or archived" }, 400);
+    return c.json({ error: "state must be active, archived or draft" }, 400);
   }
   const { results } = await c.env.DB.prepare(
     "SELECT * FROM cards WHERE state IN (?1, ?2) ORDER BY created_at, id",
@@ -93,9 +99,12 @@ cards.patch("/:id", async (c) => {
   return row ? c.json(toCard(row)) : c.json({ error: "No such card" }, 404);
 });
 
+/** With a state, deletes the card only while it is in that state. */
 cards.delete("/:id", async (c) => {
-  const { meta } = await c.env.DB.prepare("DELETE FROM cards WHERE id = ?")
-    .bind(c.req.param("id"))
+  const { meta } = await c.env.DB.prepare(
+    "DELETE FROM cards WHERE id = ?1 AND (?2 IS NULL OR state = ?2)",
+  )
+    .bind(c.req.param("id"), c.req.query("state") ?? null)
     .run();
   return meta.changes > 0 ? c.body(null, 204) : c.json({ error: "No such card" }, 404);
 });

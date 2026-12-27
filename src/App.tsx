@@ -11,10 +11,12 @@ import { SignIn } from "./screens/SignIn.tsx";
 import { Column } from "./ui/Column.tsx";
 import { Layout } from "./ui/Layout.tsx";
 import { Message } from "./ui/Message.tsx";
+import { useDrafts } from "./useDrafts.ts";
 
 export function App() {
   const session = useSession();
   const newCard = useNewCard();
+  const drafts = useDrafts(session.data === true);
   const libraryView = useLibraryView();
   const reviewEdit = useReviewEdit();
   const reviewSession = useReviewSession();
@@ -24,6 +26,7 @@ export function App() {
     const deleted = name === undefined ? tag : undefined;
     libraryView.follow(moves, before, deleted);
     newCard.followTags(moves);
+    drafts.followTags(moves);
     reviewSession.updateFilter((filter) => ({
       ...filter,
       tags: followTags(filter.tags, moves, deleted),
@@ -53,9 +56,12 @@ export function App() {
 
   return (
     <Routes>
-      <Route element={<Layout saved={newCard.saved} />}>
+      <Route element={<Layout saved={newCard.saved} draftsWaiting={drafts.cards.length > 0} />}>
         <Route index element={<Review edit={reviewEdit} />} />
-        <Route path="library" element={<Library view={libraryView} onTagMoved={followTag} />} />
+        <Route
+          path="library"
+          element={<Library view={libraryView} drafts={drafts} onTagMoved={followTag} />}
+        />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

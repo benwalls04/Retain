@@ -48,6 +48,8 @@ npx playwright-cli screenshot --filename=.playwright-cli/library.png
 
 To drag with a finger, such as swiping a card, open a session in `run-code` with `page.context().newCDPSession(page)` and send `Input.dispatchTouchEvent` with `touchStart`, several `touchMove` and `touchEnd`. Playwright's `mouse` only drags as a mouse.
 
+The Library's **Drafts** side has no address of its own, so open it with `npx playwright-cli click "text=Drafts"`. Drafts save when a field loses the focus, when the side is left and when the page is hidden, and a discard reaches the database after five seconds. The API can't create a draft, so add more with SQL, with `state` set to `'draft'`.
+
 The tag tree's checkboxes are drawn over hidden ones, so tick a tag by clicking its text.
 
 Use `resize 1440 900` for a wide screen and `set-color-scheme dark` for dark. The screens are `/`, `/library`, `/settings`, the add form, `/add`, and the edit form, `/library/<card-id>`, or `/edit/<card-id>` from review. Compare the look with `.claude/docs/mockup.html`.
@@ -58,6 +60,8 @@ Use `resize 1440 900` for a wide screen and `set-color-scheme dark` for dark. Th
 curl -s -c /tmp/retain-cookie -H 'content-type: application/json' -d '{"password":"retain-local-test"}' http://localhost:5173/api/session
 curl -s -b /tmp/retain-cookie http://localhost:5173/api/cards
 ```
+
+`/api/cards` leaves out drafts. Read them with `/api/cards?state=draft`.
 
 **Shared app functions:** the dev server serves the source, so the browser can call them directly: `npx playwright-cli eval "async () => (await import('/src/api/cards.ts')).loadCards('archived')"`.
 

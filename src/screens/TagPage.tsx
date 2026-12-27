@@ -28,6 +28,7 @@ import { useNewTag } from "../ui/useNewTag.tsx";
 
 interface TagPageProps {
   cards: Card[];
+  drafts: Card[];
   tags: string[];
   changeTag: ReturnType<typeof useChangeTag>;
   /** The tags that show the tags inside them. */
@@ -38,7 +39,7 @@ interface TagPageProps {
 
 /** The Tags side of the Library, for looking through, renaming and deleting tags. */
 export function TagPage(props: TagPageProps) {
-  const { cards, tags, changeTag, expanded, setExpanded, scrollRef } = props;
+  const { cards, drafts, tags, changeTag, expanded, setExpanded, scrollRef } = props;
   const scroller = useRef<HTMLDivElement>(null);
   const [renaming, setRenaming] = useState<{ tag: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -211,6 +212,7 @@ export function TagPage(props: TagPageProps) {
           <DeleteSheet
             tag={deleting}
             cards={cards}
+            drafts={drafts}
             tags={tags}
             onDelete={() => remove(deleting)}
             onClose={() => setDeleting(null)}
@@ -253,21 +255,30 @@ const count = (number: number, word: string) => `${number} ${word}${number === 1
 interface DeleteSheetProps {
   tag: string;
   cards: Card[];
+  drafts: Card[];
   tags: string[];
   onDelete: () => void;
   onClose: () => void;
 }
 
-function DeleteSheet({ tag, cards, tags, onDelete, onClose }: DeleteSheetProps) {
-  const own = cards.filter((card) => card.tags.includes(tag)).length;
+function DeleteSheet({ tag, cards, drafts, tags, onDelete, onClose }: DeleteSheetProps) {
+  const countOwn = (all: Card[]) => all.filter((card) => card.tags.includes(tag)).length;
+  const ownCards = countOwn(cards);
+  const ownDrafts = countOwn(drafts);
   const children = tags.filter((other) => parentOf(other) === tag);
   const parent = parentOf(tag);
   const moved = new Map(deleteMoves(tags, tag));
   const staying = tags.filter((other) => !moved.has(other));
   const combined = children.filter((child) => staying.includes(moved.get(child)!)).map(lastLevel);
-  const inside = [own > 0 && count(own, "card"), children.length > 0 && count(children.length, "tag")]
+  const total = ownCards + ownDrafts + children.length;
+  const inside = [
+    ownCards > 0 && count(ownCards, "card"),
+    ownDrafts > 0 && count(ownDrafts, "draft"),
+    children.length > 0 && count(children.length, "tag"),
+  ]
     .filter(Boolean)
-    .join(" and ");
+    .join(", ")
+    .replace(/, ([^,]*)$/, " and $1");
   const question = `Delete “${lastLevel(tag)}”?`;
 
   return (
@@ -277,7 +288,7 @@ function DeleteSheet({ tag, cards, tags, onDelete, onClose }: DeleteSheetProps) 
         <p>
           {inside === ""
             ? "There is nothing inside it."
-            : `${inside} inside it ${own + children.length === 1 ? "moves" : "move"} up to ${showPath(parent)}. No cards are deleted.`}
+            : `${inside} inside it ${total === 1 ? "moves" : "move"} up to ${showPath(parent)}. No cards are deleted.`}
         </p>
         {combined.length > 0 && (
           <p className="mt-2">

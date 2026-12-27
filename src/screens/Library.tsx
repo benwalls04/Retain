@@ -2,7 +2,13 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { Card } from "../../shared/cards.ts";
 import { showPath, type TagMoves } from "../../shared/tags.ts";
-import { useCards, useChangeTag, useTags, type OnTagMoved } from "../api/queries.ts";
+import {
+  useCards,
+  useChangeTag,
+  useDraftCards,
+  useTags,
+  type OnTagMoved,
+} from "../api/queries.ts";
 import { followTags, isFiltering, matchesFilter, matchesSearch, noFilter } from "../filters.ts";
 import { followExpanded } from "../tagTree.ts";
 import { CardsProblem } from "../ui/CardsProblem.tsx";
@@ -12,15 +18,12 @@ import { Message } from "../ui/Message.tsx";
 import { SearchField } from "../ui/SearchField.tsx";
 import { Segments, type Choice } from "../ui/Segments.tsx";
 import { TagsProblem } from "../ui/TagTree.tsx";
+import type { DraftList } from "../useDrafts.ts";
+import { Drafts } from "./Drafts.tsx";
 import type { EditDraft } from "./EditCardScreen.tsx";
 import { TagPage } from "./TagPage.tsx";
 
-type Side = "cards" | "tags";
-
-const sides: Choice<Side>[] = [
-  { value: "cards", name: "Cards" },
-  { value: "tags", name: "Tags" },
-];
+type Side = "cards" | "drafts" | "tags";
 
 /** What the Library shows. Used above the screens, so that it survives leaving the Library. */
 export function useLibraryView() {
@@ -59,11 +62,12 @@ export type LibraryView = ReturnType<typeof useLibraryView>;
 
 interface LibraryProps {
   view: LibraryView;
+  drafts: DraftList;
   /** Called after a tag was renamed or deleted, even if the user has left by then. */
   onTagMoved: OnTagMoved;
 }
 
-export function Library({ view, onTagMoved }: LibraryProps) {
+export function Library({ view, drafts, onTagMoved }: LibraryProps) {
   const { side, setSide, setDraft } = view;
   const query = useCards();
 
@@ -71,6 +75,12 @@ export function Library({ view, onTagMoved }: LibraryProps) {
   useLayoutEffect(() => {
     setDraft(null);
   }, [setDraft]);
+
+  const sides: Choice<Side>[] = [
+    { value: "cards", name: "Cards" },
+    { value: "drafts", name: "Drafts", count: drafts.cards.length || undefined },
+    { value: "tags", name: "Tags" },
+  ];
 
   return (
     <>
@@ -84,8 +94,10 @@ export function Library({ view, onTagMoved }: LibraryProps) {
           </div>
           {side === "cards" ? (
             <CardList cards={query.data} view={view} />
+          ) : side === "drafts" ? (
+            <Drafts drafts={drafts} />
           ) : (
-            <Tags cards={query.data} view={view} onTagMoved={onTagMoved} />
+            <Tags cards={query.data} view={view} drafts={drafts} onTagMoved={onTagMoved} />
           )}
         </>
       )}
@@ -93,13 +105,17 @@ export function Library({ view, onTagMoved }: LibraryProps) {
   );
 }
 
-function Tags({ cards, view, onTagMoved }: LibraryProps & { cards: Card[] }) {
+function Tags({ cards, view, drafts, onTagMoved }: LibraryProps & { cards: Card[] }) {
   const query = useTags();
+  const draftQuery = useDraftCards();
   const changeTag = useChangeTag(onTagMoved);
   if (!query.data) return <TagsProblem query={query} />;
+  // Without them, the question before deleting a tag would count too few.
+  if (!draftQuery.data) return <CardsProblem query={draftQuery} />;
   return (
     <TagPage
       cards={cards}
+      drafts={drafts.cards}
       tags={query.data}
       changeTag={changeTag}
       expanded={view.expanded}

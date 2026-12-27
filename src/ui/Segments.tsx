@@ -15,18 +15,22 @@ interface SegmentsProps<Value extends string> {
   onChange: (value: Value) => void;
   /** Gives up the focus after a tap or click, so the screen's own keys work straight away. */
   releaseFocus?: boolean;
+  /** A smaller look, for use inside a draft. */
+  compact?: boolean;
 }
 
 /** A row of choices, one of which is always chosen. */
 export function Segments<Value extends string>(props: SegmentsProps<Value>) {
-  const { label, group, choices, value: chosen, onChange, releaseFocus } = props;
+  const { label, group, choices, value: chosen, onChange, releaseFocus, compact } = props;
   return (
-    <fieldset className="flex flex-none rounded-field bg-chip p-1">
+    <fieldset
+      className={`flex flex-none bg-chip ${compact ? "rounded-[16px] p-[3px] text-sm" : "rounded-field p-1"}`}
+    >
       <legend className="sr-only">{label}</legend>
       {choices.map(({ value, name, count }) => (
         <label
           key={value}
-          className="relative flex-1 cursor-pointer rounded-[16px] p-3 text-center outline-offset-2 outline-accent has-checked:bg-segment has-checked:font-semibold has-focus-visible:outline-2"
+          className={`relative flex-1 cursor-pointer text-center outline-offset-2 outline-accent has-checked:bg-segment has-checked:font-semibold has-focus-visible:outline-2 ${compact ? "min-h-10 rounded-[13px] p-2" : "rounded-[16px] p-3"}`}
         >
           <input
             type="radio"
