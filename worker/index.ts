@@ -6,6 +6,8 @@ import { InvalidTag } from "../shared/tags.ts";
 import { cards } from "./cards.ts";
 import { goal } from "./goal.ts";
 import { isPassword, requireSession, startSession } from "./session.ts";
+import { CardTagMissing, NoSuchCard } from "./store/cards.ts";
+import { NoSuchTag, TagNameTaken } from "./store/tags.ts";
 import { tags } from "./tags.ts";
 
 export const app = new Hono<{ Bindings: Env }>();
@@ -44,6 +46,12 @@ app.onError((error, c) => {
     error instanceof InvalidTag
   ) {
     return c.json({ error: error.message }, 400);
+  }
+  if (error instanceof NoSuchCard || error instanceof NoSuchTag) {
+    return c.json({ error: error.message }, 404);
+  }
+  if (error instanceof CardTagMissing || error instanceof TagNameTaken) {
+    return c.json({ error: error.message }, 409);
   }
   console.error(error);
   return c.json({ error: "Something went wrong" }, 500);

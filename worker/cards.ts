@@ -1,112 +1,44 @@
 import { Hono } from "hono";
-import {
-  isCardState,
-  parseCardChanges,
-  parseNewCard,
-  type Card,
-} from "../shared/cards.ts";
+import { isCardState, parseCardChanges, parseNewCard } from "../shared/cards.ts";
 import { MAX_STRENGTH } from "../shared/review-numbers.ts";
 import { parseReview, type SavedReview } from "../shared/review.ts";
 import { readJson } from "./json.ts";
-import { loadTags } from "./tags.ts";
-
-interface CardRow {
-  id: string;
-  front: string;
-  back: string;
-  priority: Card["priority"];
-  tags: string;
-  state: Card["state"];
-  strength: number;
-  last_reviewed_at: number | null;
-  created_at: number;
-  updated_at: number;
-}
-
-const toCard = (row: CardRow): Card => ({
-  id: row.id,
-  front: row.front,
-  back: row.back,
-  priority: row.priority,
-  tags: JSON.parse(row.tags),
-  state: row.state,
-  strength: row.strength,
-  lastReviewedAt: row.last_reviewed_at,
-  createdAt: row.created_at,
-  updatedAt: row.updated_at,
-});
-
-/** Whether a card can have these tags. One may be gone since it was chosen on another device. */
-const tagsExist = async (db: D1Database, tags: string[] | undefined): Promise<boolean> => {
-  if (!tags?.length) return true;
-  const known = await loadTags(db);
-  return tags.every((tag) => known.includes(tag));
-};
+import {
+  addCards,
+  deleteCard,
+  listCards,
+  listDrafts,
+  toCard,
+  updateCard,
+  type CardRow,
+} from "./store/cards.ts";
 
 export const cards = new Hono<{ Bindings: Env }>();
 
 cards.get("/", async (c) => {
   const state = c.req.query("state");
-  if (state === "draft") {
-    // Drafts saved together share a time, and rowid keeps the order they were written in.
-    const { results } = await c.env.DB.prepare(
-      "SELECT * FROM cards WHERE state = 'draft' ORDER BY created_at DESC, rowid",
-    ).all<CardRow>();
-    return c.json(results.map(toCard));
-  }
+  if (state === "draft") return c.json(await listDrafts(c.env.DB));
   if (state !== undefined && !isCardState(state)) {
     return c.json({ error: "state must be active, archived or draft" }, 400);
   }
-  const { results } = await c.env.DB.prepare(
-    "SELECT * FROM cards WHERE state IN (?1, ?2) ORDER BY created_at, id",
-  )
-    .bind(state ?? "active", state ?? "archived")
-    .all<CardRow>();
-  return c.json(results.map(toCard));
+  return c.json(await listCards(c.env.DB, state));
 });
 
 cards.post("/", async (c) => {
   const card = parseNewCard(await readJson(c.req));
-  if (!(await tagsExist(c.env.DB, card.tags))) return c.json({ error: "No such tag" }, 409);
-  const row = await c.env.DB.prepare(
-    `INSERT INTO cards (id, front, back, priority, tags, created_at, updated_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6) RETURNING *`,
-  )
-    .bind(
-      crypto.randomUUID(),
-      card.front,
-      card.back,
-      card.priority,
-      JSON.stringify(card.tags),
-      Date.now(),
-    )
-    .first<CardRow>();
-  return c.json(toCard(row!), 201);
+  const [saved] = await addCards(c.env.DB, [card], "active");
+  return c.json(saved, 201);
 });
 
 cards.patch("/:id", async (c) => {
-  const { tags, ...changes } = parseCardChanges(await readJson(c.req));
-  if (!(await tagsExist(c.env.DB, tags))) return c.json({ error: "No such tag" }, 409);
-  const columns: Record<string, string | number> = { ...changes, updated_at: Date.now() };
-  if (tags) columns.tags = JSON.stringify(tags);
-  // Column names come from parseCardChanges, never from the request.
-  const assignments = Object.keys(columns).map((column) => `${column} = ?`);
-  const row = await c.env.DB.prepare(
-    `UPDATE cards SET ${assignments.join(", ")} WHERE id = ? RETURNING *`,
-  )
-    .bind(...Object.values(columns), c.req.param("id"))
-    .first<CardRow>();
-  return row ? c.json(toCard(row)) : c.json({ error: "No such card" }, 404);
+  const changes = parseCardChanges(await readJson(c.req));
+  return c.json(await updateCard(c.env.DB, c.req.param("id"), changes));
 });
 
 /** With a state, deletes the card only while it is in that state. */
 cards.delete("/:id", async (c) => {
-  const { meta } = await c.env.DB.prepare(
-    "DELETE FROM cards WHERE id = ?1 AND (?2 IS NULL OR state = ?2)",
-  )
-    .bind(c.req.param("id"), c.req.query("state") ?? null)
-    .run();
-  return meta.changes > 0 ? c.body(null, 204) : c.json({ error: "No such card" }, 404);
+  await deleteCard(c.env.DB, c.req.param("id"), c.req.query("state"));
+  return c.body(null, 204);
 });
 
 cards.post("/:id/reviews", async (c) => {
