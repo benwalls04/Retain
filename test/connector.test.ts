@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../worker/index.ts";
 import { createTag } from "../worker/store/tags.ts";
-import { signIn } from "./helpers.ts";
+import { signIn, storeDraft } from "./helpers.ts";
 
 const ORIGIN = "https://retain.test";
 const HOSTED = "https://claude.ai/api/mcp/auth_callback";
@@ -149,6 +149,9 @@ describe("the page that lets Claude in", () => {
     expect(text).toContain(`name="password"`);
     expect(text).toMatch(/value="allow"[^>]*>Allow</);
     expect(text).toContain("<b>claude.ai</b>");
+    expect(text.replace(/\s+/g, " ")).toContain(
+      "Claude will be able to see and create tags, and add, see, edit and discard drafts. It can’t see your other cards.",
+    );
     expect(text).not.toContain("on this computer");
   });
 
@@ -287,35 +290,198 @@ describe("requests to /mcp", () => {
 });
 
 describe("the tools", () => {
+  let token: string;
+
   /** What Claude reads from an answer, which may come as an event stream. */
-  const ask = async (token: string, call: object) => {
-    const response = await callMcp(token, {}, {}, call);
+  const ask = async (call: object, bindings?: Partial<Env>) => {
+    const response = await callMcp(token, bindings, {}, call);
     expect(response.status).toBe(200);
     const body = await response.text();
     return JSON.parse(/^data: (.+)$/m.exec(body)?.[1] ?? body).result;
   };
-  const listTags = { method: "tools/call", params: { name: "list_tags", arguments: {} } };
 
-  it("offers only list_tags, marked read-only", async () => {
-    const { access_token } = await connect();
-    const { tools } = await ask(access_token, { method: "tools/list", params: {} });
-    expect(tools).toMatchObject([{ name: "list_tags", annotations: { readOnlyHint: true } }]);
+  /** Uses a tool and gives back its text. */
+  const callTool = async (name: string, args: object = {}, bindings?: Partial<Env>) => {
+    const { content, isError } = await ask(
+      { method: "tools/call", params: { name, arguments: args } },
+      bindings,
+    );
+    return { text: content[0].text as string, refused: isError === true };
+  };
+
+  const succeed = async (name: string, args?: object) => {
+    const { text, refused } = await callTool(name, args);
+    expect(refused, text).toBe(false);
+    return text;
+  };
+
+  const refuse = async (name: string, args?: object) => {
+    const { text, refused } = await callTool(name, args);
+    expect(refused, text).toBe(true);
+    return text;
+  };
+
+  const addDrafts = async (...cards: object[]) => JSON.parse(await succeed("add_drafts", { cards }));
+  const rows = async () => (await env.DB.prepare("SELECT * FROM cards ORDER BY rowid").all()).results;
+
+  beforeEach(async () => {
+    await env.DB.exec("DELETE FROM cards");
+    await env.DB.exec("DELETE FROM tags");
+    token = (await connect()).access_token;
+  });
+
+  it("marks what each tool can do, and none can approve", async () => {
+    const { tools } = await ask({ method: "tools/list", params: {} });
+    const hints = tools.map(
+      (tool: { name: string; annotations: Record<string, boolean> }) =>
+        [tool.name, tool.annotations["readOnlyHint"], tool.annotations["destructiveHint"]] as const,
+    );
+    expect(hints).toEqual([
+      ["list_tags", true, undefined],
+      ["create_tag", false, false],
+      ["add_drafts", false, false],
+      ["list_drafts", true, undefined],
+      ["edit_draft", false, true],
+      ["discard_draft", false, true],
+    ]);
+  });
+
+  it("keeps descriptions short enough that Claude Code doesn't cut them", async () => {
+    const { tools } = await ask({ method: "tools/list", params: {} });
+    for (const { description } of tools) expect(description.length).toBeLessThan(2000);
   });
 
   it("lists every tag by its full path, in the order of the tree", async () => {
-    await env.DB.exec("DELETE FROM cards");
-    await env.DB.exec("DELETE FROM tags");
-    const { access_token } = await connect();
-    expect(await ask(access_token, listTags)).toMatchObject({
-      content: [{ type: "text", text: "There are no tags yet." }],
-    });
-
+    expect(await succeed("list_tags")).toBe("There are no tags yet.");
     await createTag(env.DB, "", "physics");
     await createTag(env.DB, "", "cs");
     await createTag(env.DB, "cs", "databases");
-    expect(await ask(access_token, listTags)).toMatchObject({
-      content: [{ type: "text", text: "cs\ncs/databases\nphysics" }],
+    expect(await succeed("list_tags")).toBe("cs\ncs/databases\nphysics");
+  });
+
+  it("creates tags under the app's rules", async () => {
+    expect(await succeed("create_tag", { name: " CS " })).toBe("cs");
+    expect(await succeed("create_tag", { name: "Databases", parent: "cs" })).toBe("cs/databases");
+    expect(await succeed("create_tag", { name: "databases", parent: "cs" })).toBe("cs/databases");
+    await succeed("create_tag", { name: "c", parent: "cs/databases" });
+    await succeed("create_tag", { name: "d", parent: "cs/databases/c" });
+    const tooDeep = await refuse("create_tag", { name: "e", parent: "cs/databases/c/d" });
+    expect(tooDeep).toContain("at most 4 levels");
+    expect(await refuse("create_tag", { name: "x", parent: "gone" })).toContain("No such parent");
+    expect(await refuse("create_tag", { name: " " })).toContain("needs a name");
+    expect(await succeed("list_tags")).toBe("cs\ncs/databases\ncs/databases/c\ncs/databases/c/d");
+  });
+
+  it("adds one draft, with medium priority and no tag", async () => {
+    const [draft] = await addDrafts({ front: " Front ", back: "Back" });
+    expect(draft).toEqual({
+      id: expect.any(String),
+      front: "Front",
+      back: "Back",
+      tag: null,
+      priority: "medium",
     });
+    expect(await rows()).toMatchObject([
+      { id: draft.id, state: "draft", priority: "medium", tags: "[]" },
+    ]);
+  });
+
+  it("adds several drafts in order, and lists them with ones from before", async () => {
+    expect(await succeed("list_drafts")).toBe("There are no drafts.");
+    await storeDraft("by-hand");
+    await createTag(env.DB, "", "cs");
+    const added = await addDrafts(
+      { front: "one", back: "1", tag: "cs", priority: "high" },
+      { front: "two", back: "2" },
+      { front: "three", back: "3" },
+    );
+    expect(added).toMatchObject([
+      { front: "one", tag: "cs", priority: "high" },
+      { front: "two" },
+      { front: "three" },
+    ]);
+    expect(JSON.parse(await succeed("list_drafts"))).toEqual([
+      ...added,
+      { id: "by-hand", front: "a", back: "b", tag: null, priority: "medium" },
+    ]);
+  });
+
+  it("saves nothing when any card of a batch is refused, and says which", async () => {
+    const good = { front: "good", back: "b" };
+    const batches: [object[], string][] = [
+      [[], "cards"],
+      [[good, { front: " ", back: "b" }], "Card 2: front is required"],
+      [[good, { front: "a", back: "" }], "Card 2: back is required"],
+      [[good, { ...good, tag: "gone/away" }], "No such tag: gone/away"],
+      [[good, { ...good, tag: "a//b" }], "Card 2"],
+      [[good, { ...good, priority: "urgent" }], "priority"],
+      [[good, { ...good, state: "active" }], "state"],
+    ];
+    for (const [cards, reason] of batches) {
+      expect(await refuse("add_drafts", { cards })).toContain(reason);
+    }
+    expect(await rows()).toEqual([]);
+  });
+
+  it("changes only the given fields of a draft", async () => {
+    await createTag(env.DB, "", "cs");
+    const [draft] = await addDrafts({ front: "f", back: "b" });
+    const edit = async (changes: object) =>
+      JSON.parse(await succeed("edit_draft", { id: draft.id, ...changes }));
+    expect(await edit({ front: "new" })).toEqual({ ...draft, front: "new" });
+    expect(await edit({ back: "newer", tag: "cs", priority: "low" })).toEqual({
+      id: draft.id,
+      front: "new",
+      back: "newer",
+      tag: "cs",
+      priority: "low",
+    });
+    expect(await edit({ tag: null })).toMatchObject({ tag: null, priority: "low" });
+    expect(await rows()).toMatchObject([{ front: "new", back: "newer", tags: "[]", state: "draft" }]);
+  });
+
+  it("refuses an edit that isn't valid, or that sets a state", async () => {
+    const [{ id }] = await addDrafts({ front: "f", back: "b" });
+    const before = await rows();
+    expect(await refuse("edit_draft", { id })).toContain("Nothing to change");
+    expect(await refuse("edit_draft", { id, front: " " })).toContain("front is required");
+    expect(await refuse("edit_draft", { id, tag: "gone" })).toContain("No such tag: gone");
+    expect(await refuse("edit_draft", { id, state: "active" })).toContain("state");
+    expect(await rows()).toEqual(before);
+  });
+
+  it("discards a draft for good", async () => {
+    const [first, second] = await addDrafts({ front: "1", back: "b" }, { front: "2", back: "b" });
+    await succeed("discard_draft", { id: first.id });
+    expect(await rows()).toMatchObject([{ id: second.id }]);
+  });
+
+  it("never shows, changes or deletes a card that isn't a draft", async () => {
+    await storeDraft("active");
+    await storeDraft("archived");
+    await env.DB.exec("UPDATE cards SET state = id");
+    const before = await rows();
+    expect(await succeed("list_drafts")).toBe("There are no drafts.");
+    for (const id of ["active", "archived", "made-up"]) {
+      const answers = [
+        await refuse("edit_draft", { id, front: "changed" }),
+        await refuse("discard_draft", { id }),
+      ];
+      const gone = "No such draft. It may have been approved or discarded in the app.";
+      expect(answers).toEqual([gone, gone]);
+    }
+    expect(await rows()).toEqual(before);
+  });
+
+  it("logs an unexpected failure without telling Claude about it", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const prepare = () => {
+      throw new Error("secret detail");
+    };
+    const answer = await callTool("list_drafts", {}, { DB: { prepare } as unknown as D1Database });
+    expect(answer).toEqual({ text: "Something went wrong.", refused: true });
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 });
 

@@ -31,7 +31,10 @@ export const allowPage = (client: ConsentDescription, wrongPassword: boolean) =>
     html`<h1 class="mb-3.5 text-center text-4xl leading-tight font-semibold text-balance">
         Connect Claude to Retain
       </h1>
-      <p class="text-center text-balance">Claude will be able to see your tags.</p>
+      <p class="text-center text-balance">
+        Claude will be able to see and create tags, and add, see, edit and discard drafts. It can’t
+        see your other cards.
+      </p>
       <p class="mt-3.5 mb-[22px] text-center text-sm text-balance text-muted">
         ${client.redirectIsLoopback
           ? html`Access goes to <b>${client.clientName}</b> by ${client.clientDomain}, an app on this

@@ -97,7 +97,7 @@ A connector lets me ask Claude for cards, from any device. Claude saves them as 
 - **Quick add:** when I ask for one card in the middle of a chat, Claude saves it straight away and then shows it.
 - **Brain dump, summary or source:** Claude shows the cards with their tags first, and saves them after one go-ahead.
 - A card that relies on substantial information from outside the chat is always shown first, with what was added.
-- When something I said looks wrong, Claude points it out and holds that card until I answer.
+- When a card looks wrong, Claude warns me before saving. I can have it removed or fixed, and if I accept the cards as they are, they are saved.
 - Claude writes five kinds of card: term to definition, definition to term, a list, steps, and a single fact. The kind is not stored on the card.
 - Drafts are medium priority unless I say otherwise.
 
