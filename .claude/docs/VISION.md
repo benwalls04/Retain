@@ -90,6 +90,7 @@ A connector lets me ask Claude for cards, from any device. Claude saves them as 
 
 - Only I can approve a draft, and only in the app. Until then it never appears in review.
 - Claude can add, list, edit and discard drafts, list tags, and create a tag I agreed to. It cannot see or change active or archived cards.
+- I can also write a draft myself, with **New draft** on the Drafts side. It follows the same rules as Claude's.
 - Drafts shows each draft in full, and I edit it in place. Edits save by themselves, and it stays a draft until I approve it.
 - The number of drafts shows beside Drafts, and a dot beside Library on every main screen while any are waiting.
 - Discarding a draft deletes it permanently, after five seconds in which I can undo it.
