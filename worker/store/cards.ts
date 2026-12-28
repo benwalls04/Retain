@@ -34,13 +34,20 @@ export class NoSuchCard extends Error {
 /** A card was given a tag that doesn't exist. */
 export class CardTagMissing extends Error {
   override message = "No such tag";
+  readonly tags: string[];
+
+  constructor(tags: string[]) {
+    super();
+    this.tags = tags;
+  }
 }
 
 /** Refuses tags that don't exist. One may be gone since it was chosen on another device. */
 async function checkTags(db: D1Database, tags: string[]): Promise<void> {
   if (tags.length === 0) return;
   const known = await loadTags(db);
-  if (!tags.every((tag) => known.includes(tag))) throw new CardTagMissing();
+  const missing = new Set(tags.filter((tag) => !known.includes(tag)));
+  if (missing.size > 0) throw new CardTagMissing([...missing]);
 }
 
 /** The active and archived cards, or only those in one state. */
