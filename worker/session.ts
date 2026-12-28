@@ -9,8 +9,11 @@ export const SESSION_SECONDS = 400 * 24 * 60 * 60;
 
 const encoder = new TextEncoder();
 
-/** Derived from the password, so changing the password signs out every device. */
-async function signingKey(password: string): Promise<ArrayBuffer> {
+/**
+ * A key derived from the password, so whatever it protects stops working when the password changes.
+ * Each use has its own label, so that no key can stand in for another.
+ */
+export async function keyFromPassword(password: string, label: string): Promise<ArrayBuffer> {
   const key = await crypto.subtle.importKey(
     "raw",
     encoder.encode(password),
@@ -18,8 +21,10 @@ async function signingKey(password: string): Promise<ArrayBuffer> {
     false,
     ["sign"],
   );
-  return crypto.subtle.sign("HMAC", key, encoder.encode("retain session cookie"));
+  return crypto.subtle.sign("HMAC", key, encoder.encode(label));
 }
+
+const signingKey = (password: string) => keyFromPassword(password, "retain session cookie");
 
 export async function isPassword(candidate: string, password: string): Promise<boolean> {
   // Hashing first gives both sides the same length, which timingSafeEqual needs.

@@ -3,10 +3,19 @@
   "name": "retain",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-17",
+  // Lets the OAuth library fetch the documents by which Claude identifies itself.
+  "compatibility_flags": ["global_fetch_strictly_public"],
   "send_metrics": false,
   "assets": {
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api", "/api/*"]
+    "run_worker_first": [
+      "/api",
+      "/api/*",
+      "/mcp",
+      "/authorize",
+      "/oauth/*",
+      "/.well-known/*"
+    ]
   },
   "secrets": { "required": ["APP_PASSWORD"] },
   "d1_databases": [
@@ -17,5 +26,7 @@
       "database_id": "0c8d90a1-7974-419b-887a-13af175f335a",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  // Claude's connections. Without an ID, the first Deploy creates the store and later ones reuse it.
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }]
 }

@@ -7,13 +7,14 @@ Major technical decisions, each with what was chosen, why, and what was rejected
 ```
 iPhone home screen app ─┐
                         ├─> Cloudflare Worker ──> Cloudflare D1 production database
-Laptop browser ─────────┘   (static React app + small API)
+Laptop browser ─────────┤   (static React app + small API)
+Claude ─────────────────┘   (connector at /mcp) ──> Cloudflare KV (Claude's sign-in)
 
 GitHub Actions: Deploy (run by hand), weekly backup ──> private retain-backups repo
 Agents and local development ──> their own local D1 database
 ```
 
-One Cloudflare Worker serves the app's static files and a small API under `/api`. Only the API talks to the database.
+One Cloudflare Worker serves the app's static files and a small API under `/api`. Only the API and the connector talk to the database.
 
 ## App
 
@@ -120,7 +121,7 @@ The repo is public. Secrets, admin keys and card data never go in it.
 
 ## Deployment
 
-- **Chosen:** a GitHub Action named Deploy that the user starts with **Run workflow**. It takes the latest `main`, runs the tests, applies migrations to production, then publishes the Worker to Cloudflare's free plan and checks that the live app loads and accepts the password. It stops if any step fails.
+- **Chosen:** a GitHub Action named Deploy that the user starts with **Run workflow**. It takes the latest `main`, runs the tests, applies migrations to production, then publishes the Worker to Cloudflare's free plan and checks that the live app loads, accepts the password and tells Claude where to sign in. It stops if any step fails.
 - **Why:** tickets go straight to `main` without a PR, so the user decides when they reach the app they use every day.
 - **Rejected:** deploying on every push to `main`.
 
@@ -139,9 +140,15 @@ The repo is public. Secrets, admin keys and card data never go in it.
 
 ### Claude signs in with OAuth
 
-- **Chosen:** Cloudflare's OAuth library, with a Retain page that asks for the app password and an **Allow** button. Only Claude's own callback addresses are accepted, including Claude Code's on localhost. Changing the password disconnects Claude. Grants and tokens are kept in a Cloudflare KV store.
+- **Chosen:** Cloudflare's OAuth library, with a Retain page that asks for the app password and an **Allow** button. Only Claude's own callback addresses are accepted, including Claude Code's on localhost. Changing the password disconnects Claude. Grants and tokens are kept in a Cloudflare KV store, which the first Deploy creates.
 - **Why:** Claude never sees the password, access can be ended, and it would carry over if the app ever had several users.
 - **Rejected:** a fixed token pasted into Claude, which is less to build but works until replaced if it leaks.
+
+### The official MCP library answers Claude
+
+- **Chosen:** `@modelcontextprotocol/server`, with `zod` to describe what each tool takes. It answers each request on its own, so nothing is kept between requests.
+- **Why:** Claude's apps speak more than one version of the protocol, and the library handles each of them and follows its changes.
+- **Rejected:** writing the protocol by hand, which we would have to maintain. Cloudflare's `agents` package, which brings much more than one small connector needs.
 
 ### Daily reminder
 

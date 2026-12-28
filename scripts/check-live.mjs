@@ -1,4 +1,5 @@
-// Checks a running copy of the app: it loads, refuses unsigned requests, and the password signs in.
+// Checks a running copy of the app: it loads, refuses unsigned requests, the password signs in,
+// and Claude is sent to the sign-in page.
 // Deploy runs this and its log is public, so it never prints the password, a cookie or a response.
 // Run it after npm run build, because it expects the page that was just built.
 // Usage: APP_PASSWORD=... node scripts/check-live.mjs <address>
@@ -43,6 +44,16 @@ function expectStatus(response, status, what) {
   }
 }
 
+async function requestJson(path) {
+  const response = await request(path);
+  expectStatus(response, 200, "Loading Claude's sign-in details");
+  try {
+    return JSON.parse(response.text);
+  } catch {
+    throw new CheckFailed("Loading Claude's sign-in details: the answer is not JSON");
+  }
+}
+
 async function check() {
   const page = await request("/");
   expectStatus(page, 200, "Loading the app");
@@ -62,6 +73,20 @@ async function check() {
   const cookie = signIn.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
   const session = await request("/api/session", { headers: { cookie } });
   expectStatus(session, 204, "Using the sign-in cookie");
+
+  // Claude finds the sign-in page by following these addresses.
+  const refused = await request("/mcp", { method: "POST" });
+  expectStatus(refused, 401, "Asking for Claude's tools without a token");
+  const details = /resource_metadata="([^"]+)"/.exec(refused.headers.get("www-authenticate"))?.[1];
+  if (!details) throw new CheckFailed("Asking for Claude's tools: no address for signing in");
+  const [server] = (await requestJson(details)).authorization_servers ?? [];
+  const signInDetails = await requestJson("/.well-known/oauth-authorization-server");
+  if (server !== new URL(address).origin || signInDetails.issuer !== server) {
+    throw new CheckFailed("Claude's sign-in details are for another address");
+  }
+  if (!signInDetails.client_id_metadata_document_supported) {
+    throw new CheckFailed("Claude's sign-in details don't let Claude identify itself");
+  }
 }
 
 console.log(`Checking ${new URL(address).origin}`);
@@ -78,4 +103,6 @@ for (;;) {
     await sleep(RETRY_EVERY_MS);
   }
 }
-console.log("The app loads, refuses requests that are not signed in, and accepts the password.");
+console.log(
+  "The app loads, refuses requests that are not signed in, accepts the password, and tells Claude where to sign in.",
+);

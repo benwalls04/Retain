@@ -63,6 +63,24 @@ curl -s -b /tmp/retain-cookie http://localhost:5173/api/cards
 
 `/api/cards` leaves out drafts. Read them with `/api/cards?state=draft`.
 
+**Claude's connector:** connect the real Claude Code to `/mcp`, with its own settings folder so that nothing else on the machine changes. Signing in needs `claude.ai` to be reachable, because the app fetches the document there by which Claude Code identifies itself.
+
+```bash
+mkdir -p /tmp/retain-claude && cd /tmp/retain-claude
+export CLAUDE_CONFIG_DIR=/tmp/retain-claude/config
+claude mcp add --transport http retain http://localhost:5173/mcp
+(sleep 300 | script -qfc "claude mcp login --no-browser retain" login.log > /dev/null 2>&1 &)
+sleep 8; grep -ao 'http://localhost:5173/authorize?[A-Za-z0-9%&=_.~-]*' login.log | head -1
+```
+
+Open the printed address with Playwright CLI and fill in the password. The browser ends on Claude Code's own page, and `login.log` says "Authenticated". `claude mcp list`, run in the same folder with the same `CLAUDE_CONFIG_DIR`, then shows the app as connected. In a cloud session this Claude Code has no account, so it can't be asked to use a tool, but a hook makes it call one without a model. The answer is in the `hook_response` line, and an authentication error after it is expected:
+
+```bash
+timeout 40 claude -p hi --output-format stream-json --verbose --include-hook-events < /dev/null --settings '{"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"mcp_tool","server":"retain","tool":"list_tags","input":{}}]}]}}' | grep hook_response
+```
+
+`npm run setup` also deletes every connection.
+
 **Shared app functions:** the dev server serves the source, so the browser can call them directly: `npx playwright-cli eval "async () => (await import('/src/api/cards.ts')).loadCards('archived')"`.
 
 **Database:** `npx wrangler d1 execute retain --local --command "SELECT * FROM cards"`. Always pass `--local`. It works while the app runs.

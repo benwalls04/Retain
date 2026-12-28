@@ -4,6 +4,7 @@ import { InvalidGoal } from "../shared/goal.ts";
 import { InvalidReview } from "../shared/review.ts";
 import { InvalidTag } from "../shared/tags.ts";
 import { cards } from "./cards.ts";
+import { connector, isConnectorPath } from "./connector/index.ts";
 import { goal } from "./goal.ts";
 import { isPassword, requireSession, startSession } from "./session.ts";
 import { CardTagMissing, NoSuchCard } from "./store/cards.ts";
@@ -57,4 +58,10 @@ app.onError((error, c) => {
   return c.json({ error: "Something went wrong" }, 500);
 });
 
-export default app;
+export default {
+  fetch(request, env, ctx) {
+    // Claude signs in its own way, so its addresses stay out of the app and its cookie check.
+    const { pathname } = new URL(request.url);
+    return (isConnectorPath(pathname) ? connector : app).fetch(request, env, ctx);
+  },
+} satisfies ExportedHandler<Env>;
