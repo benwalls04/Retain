@@ -67,10 +67,13 @@ export async function listDrafts(db: D1Database): Promise<Card[]> {
   return results.map(toCard);
 }
 
-/** Adds at least one card, in the order given. A batch saves all of them or none. */
+/**
+ * Adds at least one card, in the order given. A batch saves all of them or none. A card given the
+ * id of a draft replaces its text, tag and priority, so sending a new draft twice adds it once.
+ */
 export async function addCards(
   db: D1Database,
-  cards: Required<NewCard>[],
+  cards: (Required<NewCard> & { id?: string })[],
   state: "active" | "draft",
 ): Promise<Card[]> {
   await checkTags(
@@ -80,14 +83,22 @@ export async function addCards(
   const now = Date.now();
   const insert = db.prepare(
     `INSERT INTO cards (id, front, back, priority, tags, state, created_at, updated_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7) RETURNING *`,
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
+     ON CONFLICT (id) DO UPDATE
+     SET front = excluded.front, back = excluded.back, priority = excluded.priority,
+       tags = excluded.tags, updated_at = excluded.updated_at
+     WHERE state = 'draft' AND excluded.state = 'draft'
+     RETURNING *`,
   );
   const saved = await db.batch<CardRow>(
-    cards.map(({ front, back, priority, tags }) =>
-      insert.bind(crypto.randomUUID(), front, back, priority, JSON.stringify(tags), state, now),
+    cards.map(({ id = crypto.randomUUID(), front, back, priority, tags }) =>
+      insert.bind(id, front, back, priority, JSON.stringify(tags), state, now),
     ),
   );
-  return saved.map(({ results }) => toCard(results[0]!));
+  return saved.map(({ results: [row] }) => {
+    if (!row) throw new NoSuchCard();
+    return toCard(row);
+  });
 }
 
 /** With `onlyIn`, changes the card only while it is in that state. */

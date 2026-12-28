@@ -13,6 +13,8 @@ import {
   type CardRow,
 } from "./store/cards.ts";
 
+const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/;
+
 export const cards = new Hono<{ Bindings: Env }>();
 
 cards.get("/", async (c) => {
@@ -25,13 +27,20 @@ cards.get("/", async (c) => {
 });
 
 cards.post("/", async (c) => {
-  const state = c.req.query("state") ?? "active";
-  if (state !== "active" && state !== "draft") {
-    return c.json({ error: "state must be active or draft" }, 400);
-  }
+  // An app left open from before RET-22 asks for a draft this way, which must not become active.
+  if (c.req.query("state") !== undefined) return c.json({ error: "state can't be set" }, 400);
   const card = parseNewCard(await readJson(c.req));
-  const [saved] = await addCards(c.env.DB, [card], state);
+  const [saved] = await addCards(c.env.DB, [card], "active");
   return c.json(saved, 201);
+});
+
+/** Saves a new draft under an id the app picked. Refused once the card is no longer a draft. */
+cards.put("/:id", async (c) => {
+  const id = c.req.param("id");
+  if (!UUID.test(id)) return c.json({ error: "id must be a UUID" }, 400);
+  const card = parseNewCard(await readJson(c.req));
+  const [saved] = await addCards(c.env.DB, [{ ...card, id }], "draft");
+  return c.json(saved);
 });
 
 cards.patch("/:id", async (c) => {

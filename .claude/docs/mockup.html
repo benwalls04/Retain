@@ -67,7 +67,7 @@ zoom:.71;width:390px;height:844px;border-radius:52px;background:var(--p);color:v
 .long{position:absolute;inset:60px 28px 92px;overflow-y:auto;text-align:left;text-wrap:pretty;font-size:19px;line-height:1.5;padding-bottom:28px;-webkit-mask:linear-gradient(#000 calc(100% - 44px),#0000);mask:linear-gradient(#000 calc(100% - 44px),#0000)}
 section .long p{margin:0 0 14px;color:var(--t)}
 .del{color:var(--d)}.btn.no{background:var(--d);color:var(--dt)}.btn.alt{background:var(--k);color:var(--t);margin-top:12px}
-#live [data-a]{cursor:pointer}
+#live [data-a]{cursor:pointer}#live .tx:empty::before{content:attr(aria-label);color:var(--s);font-weight:400}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--a);margin-left:5px;vertical-align:8px}
 .ls{flex:1;overflow-y:auto;margin:0 -24px;padding:2px 24px 110px;scrollbar-width:none}
 .dr{background:var(--c);border-radius:24px;padding:22px 20px 12px;margin-bottom:22px}
@@ -116,12 +116,12 @@ const start=()=>[
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const draft=(d,o={})=>`<div class="dr" data-id="${d.id}">
 <div class="tx f ${o.on==='f'?'cur':''}" ${o.live?'contenteditable="plaintext-only" role="textbox" aria-label="Front"':''} data-k="f">${esc(d.f)||(o.live?'':'<span class="m" style="font-weight:400">Front</span>')}</div>${o.bad==='f'?'<div class="er">Front is required</div>':''}
-<div class="tx b" ${o.live?'contenteditable="plaintext-only" role="textbox" aria-label="Back"':''} data-k="b">${esc(d.b)}</div>
+<div class="tx b" ${o.live?'contenteditable="plaintext-only" role="textbox" aria-label="Back"':''} data-k="b">${esc(d.b)||(o.live?'':'<span class="m">Back</span>')}</div>
 <div class="tg x sb"><span class="tn ${d.t?'':'m'}" data-a="tag">${d.t||'Choose tag'}</span><span class="ic m" data-a="${d.t?'untag':'tag'}">${i(d.t?'x':'go')}</span></div>
 <div class="seg sm">${['Low','Medium','High'].map(p=>`<div class="${p===d.p?'on':''}" data-a="pri" data-p="${p}">${p}</div>`).join('')}</div>
 ${o.fail?'<div class="er x sb" style="margin-top:12px">Can’t save.<b>Try again</b></div>':''}
-<div class="x sb ac"><span class="del" data-a="discard">Discard</span><span class="ap ${o.bad?'off':''}" data-a="approve">Approve</span></div></div>`;
-const drafts=(ds,o={},over='')=>`${nav('Library',ds.length)}<div class="main">${sides('Drafts',ds.length)}<b class="y x" style="flex:none;height:44px;gap:10px;margin:0 0 8px;font-weight:600">${i('plus')}New draft</b>${ds.length?`<div class="ls">${ds.map((d,n)=>draft(d,n?{live:o.live}:o)).join('')}</div>`:`<div class="mid"><div style="text-align:center">No drafts<div class="m" style="font-size:18px;font-weight:400;max-width:270px;margin-top:6px">Drafts wait here until you approve them.</div></div></div>`}</div>${over}`;
+<div class="x sb ac"><span class="del" data-a="discard">Discard</span><span class="ap ${o.bad||!d.b?'off':''}" data-a="approve">Approve</span></div></div>`;
+const drafts=(ds,o={},over='')=>`${nav('Library',o.count??ds.length)}<div class="main">${sides('Drafts',o.count??ds.length)}<b class="y" data-a="new" style="flex:none;align-self:center;padding:9px 16px;margin:0 0 8px;font-weight:600">New draft</b>${ds.length?`<div class="ls">${ds.map((d,n)=>draft(d,n?{live:o.live}:o)).join('')}</div>`:`<div class="mid"><div style="text-align:center">No drafts<div class="m" style="font-size:18px;font-weight:400;max-width:270px;margin-top:6px">Drafts wait here until you approve them.</div></div></div>`}</div>${over}`;
 const toast='<div class="toast">Discarded<b data-a="undo">Undo</b></div>';
 const paths=[];{const up=[];T.forEach(([d,n])=>{if(!d){paths.push('');return}up.length=d-1;up.push(n);paths.push(up.join(' > '))})}
 const picker=t=>top3('Choose tag','Done').replace('class="chip on"','class="chip on" data-a="done"').replace('<span class="ic"','<span class="ic" data-a="done"')+`<div class="main"><div class="fld x m" style="padding:14px 18px;margin-bottom:10px">${i('find')}Search tags</div>${T.map(([d,n],k)=>`<div data-a="pick" data-t="${paths[k]}">${row(d,tick(n,t===paths[k]&&t?'on':t&&(!d||t.startsWith(paths[k]+' > '))?'pt':''),add)}</div>`).join('')}</div>`;
@@ -141,8 +141,9 @@ const G=[
 ['Editing a tag',tagPage(1)],
 ['Deleting a tag',tagPage(1)+`<div class="scrim"><div class="sheet"><div style="font-size:24px;font-weight:600">Delete “databases”?</div><div class="m" style="margin:4px 0 24px">1 card, 2 drafts and 1 tag inside it move up to cs. No cards are deleted.</div><div class="btn no">Delete tag</div><div class="btn alt">Cancel</div></div></div>`],
 ['Settings',nav('Settings')+`<div class="main"><div class="pan"><div class="x sb">Daily goal<span class="x">${ic('minus','rd')}<b>20</b>${ic('plus','rd')}</span></div><div class="x sb">Streak<span class="m">6 days</span></div></div></div>`]]],
-['Drafts','New draft opens the same form as Add. The first phone works. Tap the text to edit it, change the tag or priority, and approve or discard. A dot beside Library shows that drafts are waiting.',[
+['Drafts','New draft adds an empty box to the list, which saves itself once both sides have text. The first phone works. Tap the text to edit it, change the tag or priority, and approve or discard. A dot beside Library shows that drafts are waiting.',[
 ['Drafts (try it)','<div id="live" style="display:contents"></div>'],
+['New draft',drafts([{f:'',b:'',t:'',p:'Medium'},...A],{on:'f',count:3})],
 ['Editing the front',drafts(A,{on:'f'})],
 ['Front left empty',drafts(withFront(''),{on:'f',bad:'f'})],
 ['Edit not saved',drafts(withFront('What does a write-ahead log (WAL) protect against?'),{fail:1})],
@@ -162,10 +163,11 @@ out.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.c
 const set=k=>{out.classList.toggle('dk',k);light.setAttribute('aria-pressed',!k);dark.setAttribute('aria-pressed',k)};
 light.onclick=()=>set(false);dark.onclick=()=>set(true);
 D=start();let picking=0,gone=null,timer=0;const live=document.getElementById('live');
-const draw=()=>{const old=live.querySelector('.ls'),y=old?old.scrollTop:0;live.innerHTML=picking?picker(D.find(d=>d.id===picking).t):drafts(D,{live:1},gone?toast:'');const l=live.querySelector('.ls');if(l)l.scrollTop=y;D.forEach(check)};
-const check=d=>{const c=live.querySelector(`[data-id="${d.id}"]`);if(!c)return;c.querySelectorAll('.er').forEach(e=>e.remove());for(const [k,n] of [['f','Front'],['b','Back']])if(!d[k].trim())c.querySelector(`[data-k=${k}]`).insertAdjacentHTML('afterend',`<div class="er">${n} is required</div>`);c.querySelector('.ap').classList.toggle('off',!d.f.trim()||!d.b.trim())};
-live.addEventListener('input',e=>{const c=e.target.closest('.dr');if(!c)return;const d=D.find(x=>x.id==c.dataset.id);d[e.target.dataset.k]=e.target.textContent;check(d)});
+const draw=()=>{const old=live.querySelector('.ls'),y=old?old.scrollTop:0;live.innerHTML=picking?picker(D.find(d=>d.id===picking).t):drafts(D,{live:1,count:D.filter(d=>!d.n).length},gone?toast:'');const l=live.querySelector('.ls');if(l)l.scrollTop=y;D.forEach(check)};
+const check=d=>{const c=live.querySelector(`[data-id="${d.id}"]`);if(!c)return;c.querySelectorAll('.er').forEach(e=>e.remove());for(const [k,n] of [['f','Front'],['b','Back']])if(!d.n&&!d[k].trim())c.querySelector(`[data-k=${k}]`).insertAdjacentHTML('afterend',`<div class="er">${n} is required</div>`);c.querySelector('.ap').classList.toggle('off',!d.f.trim()||!d.b.trim())};
+live.addEventListener('input',e=>{const c=e.target.closest('.dr');if(!c)return;const d=D.find(x=>x.id==c.dataset.id);d[e.target.dataset.k]=e.target.textContent;if(d.f.trim()&&d.b.trim())d.n=0;check(d)});
 live.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;const c=a.closest('.dr'),d=c&&D.find(x=>x.id==c.dataset.id),k=a.dataset.a;
+if(k==='new'){let n=D.find(x=>x.n);if(!n)D.unshift(n={id:Date.now(),f:'',b:'',t:'',p:'Medium',n:1});draw();live.querySelector('.ls').scrollTop=0;live.querySelector(`[data-id="${n.id}"] .f`).focus();return}
 if(k==='tag')picking=d.id;if(k==='untag')d.t='';if(k==='pri')d.p=a.dataset.p;if(k==='done')picking=0;
 if(k==='pick')D.find(x=>x.id===picking).t=a.dataset.t;
 if(k==='approve'){if(a.classList.contains('off'))return;D=D.filter(x=>x!==d)}

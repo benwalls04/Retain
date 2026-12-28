@@ -108,10 +108,13 @@ describe("drafts", () => {
     expect((await loadCards()).map((card) => card.id).sort()).toEqual([active.id, id].sort());
   });
 
+  const id = "0b5f0c57-6b0e-4b6e-9a39-3f1a2b4c5d6e";
+
   it("can be created, and stay out of the other cards until approved", async () => {
     await storeDraft("older");
-    const draft = await createDraft({ front: " a ", back: "b" });
+    const draft = await createDraft(id, { front: " a ", back: "b" });
     expect(draft).toMatchObject({
+      id,
       front: "a",
       back: "b",
       priority: "medium",
@@ -128,11 +131,27 @@ describe("drafts", () => {
     expect(await loadCards("active")).toEqual([approved]);
   });
 
-  it("aren't created without text, with a missing tag or in another state", async () => {
-    expect(await refusal(createDraft({ front: "", back: "b" }))).toBe(400);
-    expect(await refusal(createDraft({ front: "a", back: " " }))).toBe(400);
-    expect(await refusal(createDraft({ front: "a", back: "b", tags: ["gone"] }))).toBe(409);
-    const response = await fetch("/api/cards?state=archived", {
+  it("are created once when sent again, with the latest text", async () => {
+    const first = await createDraft(id, { front: "a", back: "b" });
+    const again = await createDraft(id, { front: "a", back: "c", priority: "high" });
+    expect(again).toMatchObject({ back: "c", priority: "high", createdAt: first.createdAt });
+    expect(await loadDrafts()).toEqual([again]);
+  });
+
+  it("can't be created again once approved", async () => {
+    await createDraft(id, { front: "a", back: "b" });
+    const approved = await editCard(id, { state: "active" });
+    expect(await refusal(createDraft(id, { front: "new", back: "b" }))).toBe(404);
+    expect(await loadDrafts()).toEqual([]);
+    expect(await loadCards()).toEqual([approved]);
+  });
+
+  it("aren't created without text, with a missing tag or with another kind of id", async () => {
+    expect(await refusal(createDraft(id, { front: "", back: "b" }))).toBe(400);
+    expect(await refusal(createDraft(id, { front: "a", back: " " }))).toBe(400);
+    expect(await refusal(createDraft(id, { front: "a", back: "b", tags: ["gone"] }))).toBe(409);
+    expect(await refusal(createDraft("new", { front: "a", back: "b" }))).toBe(400);
+    const response = await fetch("/api/cards?state=draft", {
       method: "POST",
       body: JSON.stringify({ front: "a", back: "b" }),
     });

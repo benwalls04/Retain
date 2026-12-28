@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from "react-router";
-import { useCreateCard, useCreateDraft, useSession, type OnTagMoved } from "./api/queries.ts";
+import { useSession, type OnTagMoved } from "./api/queries.ts";
 import { followTags } from "./filters.ts";
 import { useReviewSession } from "./review/ReviewProvider.tsx";
 import { AddCard, useNewCard } from "./screens/AddCard.tsx";
@@ -15,8 +15,7 @@ import { useDrafts } from "./useDrafts.ts";
 
 export function App() {
   const session = useSession();
-  const newCard = useNewCard(useCreateCard());
-  const newDraft = useNewCard(useCreateDraft());
+  const newCard = useNewCard();
   const drafts = useDrafts(session.data === true);
   const libraryView = useLibraryView();
   const reviewEdit = useReviewEdit();
@@ -27,7 +26,6 @@ export function App() {
     const deleted = name === undefined ? tag : undefined;
     libraryView.follow(moves, before, deleted);
     newCard.followTags(moves);
-    newDraft.followTags(moves);
     drafts.followTags(moves);
     reviewSession.updateFilter((filter) => ({
       ...filter,
@@ -62,7 +60,7 @@ export function App() {
         element={
           <Layout
             // "Discarded" shows in the same place.
-            saved={(newCard.saved || newDraft.saved) && drafts.discarded === null}
+            saved={newCard.saved && drafts.discarded === null}
             draftsWaiting={drafts.cards.length > 0}
           />
         }
@@ -96,19 +94,7 @@ export function App() {
           />
         }
       />
-      <Route path="add" element={<AddCard title="Add card" newCard={newCard} home="/" />} />
-      <Route
-        path="library/new"
-        element={
-          <AddCard
-            title="New draft"
-            newCard={newDraft}
-            home="/library"
-            // Closing leads back to the drafts, even after a reload.
-            onOpen={() => libraryView.setSide("drafts")}
-          />
-        }
-      />
+      <Route path="add" element={<AddCard newCard={newCard} />} />
     </Routes>
   );
 }

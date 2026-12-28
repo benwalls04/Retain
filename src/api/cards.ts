@@ -11,7 +11,9 @@ export const loadDrafts = () => api<Card[]>("GET", "/cards?state=draft");
 
 export const createCard = (card: NewCard) => api<Card>("POST", "/cards", card);
 
-export const createDraft = (card: NewCard) => api<Card>("POST", "/cards?state=draft", card);
+/** Saves a new draft under the id given. Sending it again updates that draft. */
+export const createDraft = (id: string, card: NewCard) =>
+  api<Card>("PUT", `/cards/${encodeURIComponent(id)}`, card);
 
 export const editCard = (id: string, changes: CardChanges) =>
   api<Card>("PATCH", `/cards/${encodeURIComponent(id)}`, changes);

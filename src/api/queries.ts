@@ -8,7 +8,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { Card, CardChanges, CardState } from "../../shared/cards.ts";
+import type { Card, CardChanges, CardState, NewCard } from "../../shared/cards.ts";
 import type { GoalChange, Progress } from "../../shared/goal.ts";
 import { moveTags, withParents, type TagMoves } from "../../shared/tags.ts";
 import type { Review } from "../../shared/review.ts";
@@ -120,7 +120,11 @@ const changed = (card: Card) => ({ id: card.id, card });
 
 export const useCreateCard = () => useCardMutation(createCard, changed);
 
-export const useCreateDraft = () => useCardMutation(createDraft, changed);
+export const useCreateDraft = () =>
+  useCardMutation(
+    ({ id, card }: { id: string; card: NewCard }) => createDraft(id, card),
+    changed,
+  );
 
 export const useEditCard = () =>
   useCardMutation(

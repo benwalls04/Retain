@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
-import type { Card, CardChanges } from "../shared/cards.ts";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import type { CardChanges } from "../shared/cards.ts";
 import { moveTags, type TagMoves } from "../shared/tags.ts";
 import {
   isCardGone,
   isTagGone,
+  useCreateDraft,
   useDeleteDraft,
   useDraftCards,
   useEditCard,
@@ -38,13 +39,25 @@ interface DraftEdit {
 
 interface State {
   edits: Record<string, DraftEdit>;
+  /** New drafts that aren't saved yet, newest first. What was entered is in their edits. */
+  unsaved: string[];
+  /** New drafts since the list was opened, newest first. They keep their place once saved. */
+  started: string[];
   /** The discarded draft that Undo brings back. */
   discarded: string | null;
   /** Drafts being deleted, which no longer show. */
   deleting: string[];
 }
 
+export interface ListedDraft extends CardFields {
+  id: string;
+  /** Not saved yet. */
+  isNew: boolean;
+}
+
 const noEdit: DraftEdit = { entries: {}, problem: null, saving: false, approving: false };
+
+const noFields: CardFields = { front: "", back: "", priority: "medium", tags: [] };
 
 const isBlank = (value: Value) => typeof value === "string" && value.trim() === "";
 const isUnsaved = ({ value, saved }: Entry) => value !== saved;
@@ -54,22 +67,34 @@ const filterEntries = (entries: Entries, keep: (entry: Entry, field: Field) => b
     Object.entries(entries).filter(([field, entry]) => keep(entry, field as Field)),
   );
 
+const valuesOf = (entries: Entries): Partial<CardFields> =>
+  Object.fromEntries(Object.entries(entries).map(([field, { value }]) => [field, value]));
+
 /**
  * The drafts, with their unsaved edits and the one being discarded. Used above the screens, so
  * that the count and the dot agree with the list, and edits survive leaving it.
  */
 export function useDrafts(signedIn: boolean) {
   const { data } = useDraftCards(signedIn);
+  const { mutateAsync: createDraft } = useCreateDraft();
   const { mutateAsync: editCard } = useEditCard();
   const { mutateAsync: deleteDraft } = useDeleteDraft();
   const readDrafts = useReadDrafts();
   const reload = useReloadCards();
 
-  const [state, setState] = useState<State>({ edits: {}, discarded: null, deleting: [] });
+  const [state, setState] = useState<State>({
+    edits: {},
+    unsaved: [],
+    started: [],
+    discarded: null,
+    deleting: [],
+  });
   // The same state, up to date at once for saves that run between renders.
   const latest = useRef(state);
   const focused = useRef<{ id: string; field: TextField } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** New drafts that were sent, so the server may have them even if no answer came. */
+  const sentIds = useRef(new Set<string>());
   const queues = useRef(new Map<string, Promise<void>>());
 
   const update = (changes: Partial<State>) => {
@@ -85,38 +110,66 @@ export function useDrafts(signedIn: boolean) {
   const setEntry = (id: string, field: Field, entry: Entry) =>
     changeEdit(id, { entries: { ...editOf(id).entries, [field]: entry } });
 
-  const forget = (id: string) =>
+  const markSaved = (id: string) =>
+    update({ unsaved: latest.current.unsaved.filter((other) => other !== id) });
+
+  const forget = (id: string) => {
+    markSaved(id);
     update({
       edits: Object.fromEntries(
         Object.entries(latest.current.edits).filter(([other]) => other !== id),
       ),
     });
+  };
+
+  /** What a new draft holds so far. */
+  const newFields = (id: string): CardFields => ({ ...noFields, ...valuesOf(editOf(id).entries) });
+
+  // A first save whose answer was lost shows up when the drafts reload.
+  const markLoaded = useEffectEvent((loadedIds: string[]) => {
+    for (const id of latest.current.unsaved) if (loadedIds.includes(id)) markSaved(id);
+  });
+  useEffect(() => markLoaded((data ?? []).map(({ id }) => id)), [data]);
 
   /** Runs the requests for one draft in order, so an older one can't win. */
   const enqueue = (id: string, request: () => Promise<void>) => {
     queues.current.set(id, (queues.current.get(id) ?? Promise.resolve()).then(request));
   };
 
-  /** Saves what isn't saved yet, except empty text. Approving does both in one request. */
+  const isLoaded = (id: string) => readDrafts().some((draft) => draft.id === id);
+
+  /** Whether a draft isn't saved yet, as far as the app knows. */
+  const isNew = (id: string) => latest.current.unsaved.includes(id) && !isLoaded(id);
+
+  /**
+   * Saves what isn't saved yet, except empty text. A new draft is first saved once it has both
+   * texts. Approving a saved draft sends its last edits in the same request.
+   */
   const send = async (id: string, approving: boolean) => {
+    const creating = isNew(id);
     // Approved or discarded on another device, where an edit must not follow it.
-    if (!readDrafts().some((draft) => draft.id === id)) {
+    if (!creating && !isLoaded(id)) {
       forget(id);
       return;
     }
+    const card = newFields(id);
+    if (creating && (isBlank(card.front) || isBlank(card.back))) return;
     const sent = filterEntries(
       editOf(id).entries,
-      (entry) => isUnsaved(entry) && !isBlank(entry.value),
+      (entry) => (creating || isUnsaved(entry)) && !isBlank(entry.value),
     );
-    if (!approving && Object.keys(sent).length === 0) return;
-    const changes: CardChanges = Object.fromEntries(
-      Object.entries(sent).map(([field, { value }]) => [field, value]),
-    );
+    if (!creating && !approving && Object.keys(sent).length === 0) return;
+    const changes: CardChanges = valuesOf(sent);
     if (approving) changes.state = "active";
 
     changeEdit(id, { saving: true });
     try {
-      await editCard({ id, changes });
+      if (creating) {
+        sentIds.current.add(id);
+        await createDraft({ id, card });
+        markSaved(id);
+      }
+      if (!creating || approving) await editCard({ id, changes });
     } catch (error) {
       reload();
       if (isCardGone(error)) {
@@ -183,6 +236,24 @@ export function useDrafts(signedIn: boolean) {
     enqueue(id, () => send(id, true));
   };
 
+  const hasText = (id: string) => {
+    const { front, back } = newFields(id);
+    return !isBlank(front) || !isBlank(back);
+  };
+
+  /** Opens a new draft, or returns the one to finish first. */
+  const start = (): string => {
+    const unfinished = latest.current.unsaved.find((id) => {
+      const { front, back } = newFields(id);
+      return !isHidden(id) && (isBlank(front) || isBlank(back) || editOf(id).problem !== null);
+    });
+    if (unfinished !== undefined) return unfinished;
+    const id = crypto.randomUUID();
+    const { unsaved, started } = latest.current;
+    update({ unsaved: [id, ...unsaved], started: [id, ...started] });
+    return id;
+  };
+
   /** Deletes the discarded draft, which can't be undone anymore. */
   const finishDiscard = () => {
     clearTimeout(undoTimer.current);
@@ -191,7 +262,8 @@ export function useDrafts(signedIn: boolean) {
     update({ discarded: null, deleting: [...latest.current.deleting, id] });
     enqueue(id, async () => {
       try {
-        await deleteDraft(id);
+        // A new draft that was never sent only exists here.
+        if (!isNew(id) || sentIds.current.has(id)) await deleteDraft(id);
         forget(id);
       } catch {
         reload();
@@ -202,8 +274,13 @@ export function useDrafts(signedIn: boolean) {
   };
 
   const discard = (id: string) => {
-    if (editOf(id).approving) return;
+    const { approving, saving } = editOf(id);
+    if (approving) return;
     finishDiscard();
+    if (isNew(id) && !saving && !sentIds.current.has(id) && !hasText(id)) {
+      forget(id);
+      return;
+    }
     clearFailedAction(id);
     update({ discarded: id });
     undoTimer.current = setTimeout(finishDiscard, UNDO_TIME);
@@ -224,8 +301,9 @@ export function useDrafts(signedIn: boolean) {
 
   const leaveText = (id: string, field: TextField) => {
     focused.current = null;
-    const { entries } = editOf(id);
-    if (entries[field] && isUnsaved(entries[field])) save(id);
+    const { entries, saving } = editOf(id);
+    // During a save, what the server has is about to change.
+    if (entries[field] && (saving || isUnsaved(entries[field]))) save(id);
     else changeEdit(id, { entries: filterEntries(entries, (_, other) => other !== field) });
   };
 
@@ -236,7 +314,7 @@ export function useDrafts(signedIn: boolean) {
     save(id);
   };
 
-  /** For leaving the list. Empty text goes back to what was saved. */
+  /** For leaving the list. Empty text goes back to what was saved, and an empty new draft goes away. */
   const leave = () => {
     focused.current = null;
     finishDiscard();
@@ -245,6 +323,8 @@ export function useDrafts(signedIn: boolean) {
       const settled = Object.keys(left).length === 0 && (problem === "save" || problem === "tag");
       changeEdit(id, { entries: left, problem: settled ? null : problem });
     }
+    for (const id of latest.current.unsaved) if (!isHidden(id) && !hasText(id)) forget(id);
+    update({ started: latest.current.unsaved });
     saveAll();
   };
 
@@ -257,20 +337,33 @@ export function useDrafts(signedIn: boolean) {
   };
 
   /** A draft as the user sees it, with their unsaved edits. */
-  const viewOf = (draft: Card) => {
+  const viewOf = (draft: ListedDraft) => {
     const { entries, ...edit } = state.edits[draft.id] ?? noEdit;
     const { front, back, priority, tags } = draft;
-    const entered = Object.fromEntries(
-      Object.entries(entries).map(([field, { value }]) => [field, value]),
-    );
-    return { ...edit, fields: { front, back, priority, tags, ...entered } as CardFields };
+    return { ...edit, fields: { front, back, priority, tags, ...valuesOf(entries) } };
   };
+
+  const loaded = data ?? [];
+  const isShown = ({ id }: { id: string }) =>
+    id !== state.discarded && !state.deleting.includes(id);
+
+  const cards = loaded.filter(isShown);
+  const unsaved = state.unsaved
+    .filter((id) => !loaded.some((draft) => draft.id === id))
+    .map((id) => ({ ...noFields, id, isNew: true }))
+    .filter(isShown);
+  /** Where a draft goes in the list: new ones first, the others after them as loaded. */
+  const placeOf = ({ id }: { id: string }) =>
+    state.started.includes(id) ? state.started.indexOf(id) : state.started.length;
 
   return {
     /** The drafts as saved, without any that are being discarded. */
-    cards: (data ?? []).filter(
-      ({ id }) => id !== state.discarded && !state.deleting.includes(id),
+    cards,
+    /** The same, together with the new ones that aren't saved yet. */
+    list: [...unsaved, ...cards.map((card) => ({ ...card, isNew: false }))].sort(
+      (a, b) => placeOf(a) - placeOf(b),
     ),
+    start,
     discarded: state.discarded,
     viewOf,
     focusText,
