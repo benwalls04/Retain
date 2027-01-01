@@ -7,11 +7,12 @@ import {
   PRIORITIES,
   type Card,
 } from "../../shared/cards.ts";
-import { InvalidTag } from "../../shared/tags.ts";
+import { InvalidTag, isWithinTag } from "../../shared/tags.ts";
 import {
   addCards,
   CardTagMissing,
   deleteCard,
+  listCards,
   listDrafts,
   NoSuchCard,
   updateCard,
@@ -37,6 +38,15 @@ How many: one for a quick request, one per idea in a brain dump, and usually 10 
 
 Look up the tags with list_tags first and pick the most specific one that fits. Leave priority out unless the user sets it.`;
 
+const LIST_CARDS = `List the user's active and archived flashcards in Retain, oldest first, with their front, back, tags, priority and state. Use only when the user asks about their cards or what to study next, such as finding gaps in a topic. These cards can't be changed from here.
+
+Long lists come in pages. Each page says how many cards match and whether any remain. Get every page before saying what is missing.
+
+To find gaps, pick the tag with list_tags, and check list_drafts for cards already waiting for approval. Archived cards count as covered. Suggest topics in the chat, and add drafts only when the user asks for them.`;
+
+/** Characters of cards on one page. Claude Code takes 25,000 tokens, and the Claude apps about 150,000 characters. */
+const PAGE_LENGTH = 40_000;
+
 const text = (content: string) => ({ content: [{ type: "text" as const, text: content }] });
 
 /** What Claude sees of a draft. */
@@ -47,6 +57,52 @@ const showDraft = ({ id, front, back, tags, priority }: Card) => ({
   tag: tags[0] ?? null,
   priority,
 });
+
+/** What Claude sees of an active or archived card. */
+const showCard = ({ front, back, tags, priority, state }: Card) =>
+  JSON.stringify({ front, back, tags, priority, state });
+
+/**
+ * Marks a card's place in the order of `listCards`. It holds even once the card is gone. It ends
+ * in a checksum, because a mistyped or made-up place would silently skip cards.
+ */
+async function placeOf({ createdAt, id }: Pick<Card, "createdAt" | "id">): Promise<string> {
+  const place = `${createdAt}:${id}`;
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(place));
+  const checksum = [...new Uint8Array(hash, 0, 4)].map((byte) => byte.toString(16).padStart(2, "0"));
+  return `${place}:${checksum.join("")}`;
+}
+
+/** Whether a card comes after a place. */
+async function isAfter(place: string): Promise<(card: Card) => boolean> {
+  const [, time, lastId] = /^(\d+):(.+):/.exec(place) ?? [];
+  const last = { createdAt: Number(time), id: lastId ?? "" };
+  if (place !== (await placeOf(last))) {
+    throw new InvalidCard("No such place to continue from. Leave out after to start again.");
+  }
+  return ({ createdAt, id }) =>
+    createdAt > last.createdAt || (createdAt === last.createdAt && id > last.id);
+}
+
+/** One page of these cards, which starts with how many there are and how to go on. */
+async function showPage(cards: Card[], after: string | undefined): Promise<string> {
+  const left = after === undefined ? cards : cards.filter(await isAfter(after));
+  const lines: string[] = [];
+  let length = 0;
+  for (const card of left) {
+    const line = showCard(card);
+    length += line.length + 1;
+    if (lines.length > 0 && length > PAGE_LENGTH) break;
+    lines.push(line);
+  }
+  const counts = `Matching cards: ${cards.length}. On this page: ${lines.length}.`;
+  const remaining = left.length - lines.length;
+  const next =
+    remaining === 0
+      ? "None remain after it."
+      : `Remaining after it: ${remaining}. To get them, use list_cards again with the same tag and after set to ${await placeOf(left[lines.length - 1]!)}`;
+  return [`${counts} ${next}`, ...lines].join("\n");
+}
 
 const json = (value: unknown) => text(JSON.stringify(value, null, 2));
 
@@ -170,13 +226,51 @@ function serverFor(env: Env): McpServer {
     {
       title: "List drafts",
       description:
-        "List every flashcard draft waiting for approval in Retain, newest first, with its ID, front, back, tag and priority. Includes drafts from earlier chats and ones the user wrote in the app. Cards that are already approved can't be seen.",
+        "List every flashcard draft waiting for approval in Retain, newest first, with its ID, front, back, tag and priority. Includes drafts from earlier chats and ones the user wrote in the app. Cards that are already approved are in list_cards.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     () =>
       answer(async () => {
         const drafts = await listDrafts(env.DB);
         return drafts.length > 0 ? json(drafts.map(showDraft)) : text("There are no drafts.");
+      }),
+  );
+
+  server.registerTool(
+    "list_cards",
+    {
+      title: "List cards",
+      description: LIST_CARDS,
+      inputSchema: z.strictObject({
+        tag: z
+          .string()
+          .optional()
+          .describe(
+            "The full path of one existing tag, such as cs/databases. Includes every tag nested under it. Leave out for all cards.",
+          ),
+        after: z
+          .string()
+          .optional()
+          .describe(
+            "Where to continue, exactly as the last page gave it. Keep the same tag. Leave out for the first page.",
+          ),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    ({ tag, after }) =>
+      answer(async () => {
+        if (tag !== undefined && !(await loadTags(env.DB)).includes(tag)) {
+          throw new InvalidTag(`No such tag: ${tag}. Look it up with list_tags.`);
+        }
+        const all = await listCards(env.DB);
+        const cards =
+          tag === undefined
+            ? all
+            : all.filter(({ tags }) => tags.some((own) => isWithinTag(own, tag)));
+        if (cards.length === 0 && after === undefined) {
+          return text(tag === undefined ? "There are no cards yet." : `There are no cards under ${tag}.`);
+        }
+        return text(await showPage(cards, after));
       }),
   );
 

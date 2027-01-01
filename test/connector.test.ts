@@ -150,7 +150,7 @@ describe("the page that lets Claude in", () => {
     expect(text).toMatch(/value="allow"[^>]*>Allow</);
     expect(text).toContain("<b>claude.ai</b>");
     expect(text.replace(/\s+/g, " ")).toContain(
-      "Claude will be able to see and create tags, and add, see, edit and discard drafts. It can’t see your other cards.",
+      "Claude will be able to see all your cards and tags, create tags, and add, edit and discard drafts. It can’t approve drafts or change your other cards.",
     );
     expect(text).not.toContain("on this computer");
   });
@@ -341,6 +341,7 @@ describe("the tools", () => {
       ["create_tag", false, false],
       ["add_drafts", false, false],
       ["list_drafts", true, undefined],
+      ["list_cards", true, undefined],
       ["edit_draft", false, true],
       ["discard_draft", false, true],
     ]);
@@ -457,7 +458,7 @@ describe("the tools", () => {
     expect(await rows()).toMatchObject([{ id: second.id }]);
   });
 
-  it("never shows, changes or deletes a card that isn't a draft", async () => {
+  it("never changes or deletes a card that isn't a draft, or lists it as one", async () => {
     await storeDraft("active");
     await storeDraft("archived");
     await env.DB.exec("UPDATE cards SET state = id");
@@ -472,6 +473,96 @@ describe("the tools", () => {
       expect(answers).toEqual([gone, gone]);
     }
     expect(await rows()).toEqual(before);
+  });
+
+  /** Puts an active card straight into the database. */
+  const storeCard = async (
+    id: string,
+    { front = id, tags = [] as string[], state = "active", createdAt = 1 } = {},
+  ) => {
+    await storeDraft(id, { tags, createdAt });
+    await env.DB.prepare("UPDATE cards SET front = ?, state = ? WHERE id = ?")
+      .bind(front, state, id)
+      .run();
+  };
+
+  /** One page of cards: its first line, the cards, and where the next page starts. */
+  const listPage = async (args: object = {}) => {
+    const [first, ...lines] = (await succeed("list_cards", args)).split("\n");
+    return {
+      first: first!,
+      cards: lines.map((line) => JSON.parse(line)),
+      after: / after set to (.+)$/.exec(first!)?.[1],
+    };
+  };
+  const fronts = (cards: { front: string }[]) => cards.map(({ front }) => front);
+
+  it("lists the active and archived cards, oldest first, and changes nothing", async () => {
+    expect(await succeed("list_cards")).toBe("There are no cards yet.");
+    await storeDraft("draft");
+    expect(await succeed("list_cards")).toBe("There are no cards yet.");
+    await storeCard("new", { createdAt: 2, tags: ["cs", "physics"] });
+    await storeCard("old", { state: "archived" });
+    const before = await rows();
+    const { first, cards } = await listPage();
+    expect(first).toBe("Matching cards: 2. On this page: 2. None remain after it.");
+    expect(cards).toEqual([
+      { front: "old", back: "b", tags: [], priority: "medium", state: "archived" },
+      { front: "new", back: "b", tags: ["cs", "physics"], priority: "medium", state: "active" },
+    ]);
+    expect(await rows()).toEqual(before);
+  });
+
+  it("lists the cards under one tag, with the tags inside it", async () => {
+    await storeCard("1", { tags: ["cs/security"] });
+    await storeCard("2", { tags: ["cs/security/web"] });
+    await storeCard("3", { tags: ["cs/security-tools"] });
+    await storeCard("4", { tags: ["cs"] });
+    await storeCard("5", { tags: ["physics", "cs/security"] });
+    await createTag(env.DB, "", "empty");
+    expect(fronts((await listPage({ tag: "cs/security" })).cards)).toEqual(["1", "2", "5"]);
+    expect(await succeed("list_cards", { tag: "empty" })).toBe("There are no cards under empty.");
+    expect(await refuse("list_cards", { tag: "security" })).toContain("No such tag: security");
+  });
+
+  it("gives every card once over several pages, while others come and go", async () => {
+    const long = "x".repeat(15_000);
+    const names = ["a", "b", "c", "d", "e"];
+    // The same time for all, so that only the ID tells them apart.
+    for (const id of names) await storeCard(id, { front: id + long, tags: ["cs"] });
+    const page = await listPage({ tag: "cs" });
+    expect(page.first).toMatch(/^Matching cards: 5\. On this page: 2\. Remaining after it: 3\. /);
+    await env.DB.exec("DELETE FROM cards WHERE id IN ('a', 'b')");
+    await storeCard("f", { front: "f", tags: ["cs"], createdAt: 2 });
+    const second = await listPage({ tag: "cs", after: page.after });
+    expect(second.first).toMatch(/^Matching cards: 4\. On this page: 2\. Remaining after it: 2\. /);
+    const third = await listPage({ tag: "cs", after: second.after });
+    expect(third.first).toBe("Matching cards: 4. On this page: 2. None remain after it.");
+    const seen = [page, second, third].flatMap(({ cards }) => fronts(cards));
+    expect(seen.map((front) => front[0])).toEqual([...names, "f"]);
+  });
+
+  it("gives a card that is longer than a page on its own", async () => {
+    await storeCard("a");
+    await storeCard("b", { front: "x".repeat(50_000) });
+    await storeCard("c");
+    const first = await listPage();
+    const second = await listPage({ after: first.after });
+    const third = await listPage({ after: second.after });
+    expect([first, second, third].map(({ cards }) => cards.length)).toEqual([1, 1, 1]);
+    expect(third.after).toBeUndefined();
+  });
+
+  it("refuses a made-up place to continue from", async () => {
+    await storeCard("a", { front: "x".repeat(50_000) });
+    await storeCard("b");
+    const { after } = await listPage();
+    const madeUp = ["page 2", "", "9999999999999:x", "1:a", `9${after}`, after!.slice(0, -1)];
+    for (const place of madeUp) {
+      expect(await refuse("list_cards", { after: place })).toContain("No such place");
+    }
+    await env.DB.exec("DELETE FROM cards");
+    expect(await refuse("list_cards", { after: "page 2" })).toContain("No such place");
   });
 
   it("logs an unexpected failure without telling Claude about it", async () => {

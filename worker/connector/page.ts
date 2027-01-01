@@ -32,8 +32,8 @@ export const allowPage = (client: ConsentDescription, wrongPassword: boolean) =>
         Connect Claude to Retain
       </h1>
       <p class="text-center text-balance">
-        Claude will be able to see and create tags, and add, see, edit and discard drafts. It can’t
-        see your other cards.
+        Claude will be able to see all your cards and tags, create tags, and add, edit and discard
+        drafts. It can’t approve drafts or change your other cards.
       </p>
       <p class="mt-3.5 mb-[22px] text-center text-sm text-balance text-muted">
         ${client.redirectIsLoopback
